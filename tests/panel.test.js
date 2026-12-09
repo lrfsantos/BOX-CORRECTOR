@@ -207,6 +207,10 @@ test('POST /api/run: faixa de lições com vírgula é convertida e validada', a
 
   const acima = await call({ lessonMin: '9,00', lessonMax: '15,00', summative: {}, publish: false });
   assert.equal(acima.ok, false);
+
+  // lessons: false pula a validação da faixa (professor desmarcou Lições)
+  const semLicoes = await call({ lessons: false, lessonMin: 'xpto', lessonMax: '', summative: {}, publish: false });
+  assert.equal(semLicoes.ok, true);
 });
 
 test('POST /api/run: 409 Conflict em chamada dupla (duplo clique)', async () => {

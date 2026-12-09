@@ -20,22 +20,25 @@
   // --- Cartões por turma (estado isolado por data-class-code) ---------
   const tpl = $('#tpl-cartao-turma');
 
-  function montarCartao(cls) {
+  function montarCartao(cls, checked) {
     const node = tpl.content.cloneNode(true);
     const card = node.querySelector('.cartao-turma');
     card.dataset.classCode = cls.code;
+    card.hidden = !checked; // cartão só aparece com a turma marcada
     card.querySelector('.titulo-turma').textContent =
       cls.code + (cls.name ? ' — ' + cls.name : '');
 
     const previewLista = (wrap) => {
       const ta = wrap.querySelector('textarea[name="lista"]');
       const prev = wrap.querySelector('.preview-lista');
+      let reqId = 0;
+      ta.dataset.valid = 'false'; // só envia com validação verde
       ta.addEventListener('input', async () => {
-        const code = wrap.closest('.cartao-turma').dataset.classCode;
-        // Teto da prova: 10 para Oral Mid, 20 para as demais somativas.
+        const id = ++reqId; // resposta antiga não sobrescreve digitação nova
         const max = wrap.dataset.eval === 'Teste Oral Mid' ? '10' : '20';
         const r = await api('api/preview-list', { text: ta.value, max });
-        if (!r.ok) { prev.textContent = r.error; prev.classList.add('erro'); return; }
+        if (id !== reqId) return;
+        if (!r.ok) { prev.textContent = r.error; prev.classList.add('erro'); ta.dataset.valid = 'false'; return; }
         const nOk = r.entries.filter(e => e.grade).length;
         const nErr = r.entries.filter(e => e.error).length + r.errors.length;
         prev.textContent = `${nOk} linha(s) reconhecida(s)` +
@@ -88,7 +91,11 @@
       const cb = document.createElement('input');
       cb.type = 'checkbox';
       cb.dataset.code = cls.code;
+      const card = montarCartao(cls);
       cb.addEventListener('change', () => {
+        // Cartão visível só com a turma marcada (evita preencher o errado).
+        card.hidden = !cb.checked;
+        $('#config-turmas').hidden = !ul.querySelector('input:checked');
         $('#btn-run').disabled = !ul.querySelector('input:checked');
       });
       const span = document.createElement('span');
@@ -102,7 +109,7 @@
         li.append(nome);
       }
       ul.append(li);
-      container.append(montarCartao(cls));
+      container.append(card);
     }
     $('#turmas').hidden = false;
     $('#config-turmas').hidden = false;
@@ -114,7 +121,19 @@
     const selecionadas = [...ul.querySelectorAll('input:checked')].map(cb => cb.dataset.code);
     const payload = {};
     for (const code of selecionadas) {
-      const card = document.querySelector(`[data-class-code="${code}"]`);
+      // Busca sem interpolação em seletor CSS (código pode ter caracteres especiais).
+      const card = [...document.querySelectorAll('.cartao-turma')]
+        .find(el => el.dataset.classCode === code);
+      // Prova com Colar Lista só envia com validação verde da textarea.
+      for (const wrap of card.querySelectorAll('.somativa')) {
+        const ta = wrap.querySelector('textarea[name="lista"]');
+        if (wrap.querySelector('select[name="modo"]').value === 'list' && ta.dataset.valid !== 'true') {
+          setStatus(`Turma ${code}: revise a lista de "${wrap.dataset.eval}" (vazia ou com linhas inválidas).`, 'erro');
+          card.hidden = false;
+          ta.focus();
+          return;
+        }
+      }
       payload[code] = lerConfiguracao(card);
     }
     setStatus('Executando…');
