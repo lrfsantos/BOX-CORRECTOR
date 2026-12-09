@@ -32,15 +32,46 @@ function limparHTML(html) {
 // capitalizadas em textos (não em atributos) após "nome do aluno" na tabela.
 let contador = 0;
 const mapaNomes = new Map();
+
+// Rótulos do PRÓPRIO sistema que jamais viram "Aluno Teste N".
+const ROTULOS_UI = [
+  'Selecione uma escola', 'Unidade de negócio', 'Escolher escola',
+  'Detalhes da versão', 'Turma', 'Turmas', 'Avaliação Contínua',
+  'Continuous Performance', 'Lições de Consolidação', 'Lições Web',
+  'Teste Oral', 'Teste Escrito', 'Written Test', 'Oral Test', 'Midterm',
+  'Final', 'Unidade', 'Situação', 'Pendente', 'Realizado', 'Lançar',
+  'Ver notas', 'Publicar', 'Salvar', 'Cancelar', 'Peso', 'Inserir nota',
+];
+
+// Protege os rótulos, anonimiza o resto, restaura.
+function protegerRotulos(texto) {
+  const placeholders = [];
+  let out = texto;
+  for (const rotulo of ROTULOS_UI) {
+    const re = new RegExp(rotulo.replace(/[.*+?^${}()|[\]\\]/g, '\\$&'), 'gi');
+    out = out.replace(re, (m) => {
+      placeholders.push(m); // guarda a forma original (caixa)
+      return `\u0000${placeholders.length - 1}\u0000`;
+    });
+  }
+  return { protegido: out, placeholders };
+}
+
+function restaurarRotulos(texto, placeholders) {
+  return texto.replace(/\u0000(\d+)\u0000/g, (m, i) => placeholders[Number(i)]);
+}
+
 function anonimizarTexto(texto) {
+  const { protegido, placeholders } = protegerRotulos(texto);
   // Nome completo heurístico: Duas+ palavras iniciadas em maiúscula.
-  return String(texto).replace(
+  let out = protegido.replace(
     /\b([A-ZÀ-Þ][a-zà-ÿ]+(?:\s+(?:de|da|do|dos|das|e)?\s*[A-ZÀ-Þ][a-zà-ÿ]+)+)\b/g,
     (nome) => {
       if (!mapaNomes.has(nome)) mapaNomes.set(nome, `Aluno Teste ${++contador}`);
       return mapaNomes.get(nome);
     },
   );
+  return restaurarRotulos(out, placeholders);
 }
 
 function anonimizarHTML(html) {
@@ -72,4 +103,9 @@ function main() {
   console.log('Tamanho original: ' + fs.statSync(CFG.SNAPSHOT_FILE).size + ' bytes; anonimizado: ' + fs.statSync(outFile).size + ' bytes');
 }
 
-main();
+export const _test = { protegerRotulos, restaurarRotulos, anonimizarTexto: (t) => { contador = 0; mapaNomes.clear(); return anonimizarTexto(t); }, ROTULOS_UI };
+
+if (import.meta.url === 'file://' + process.argv[1].replace(/\\/g, '/') ||
+    import.meta.url.endsWith(process.argv[1].split(/[\\/]/).pop())) {
+  main();
+}
