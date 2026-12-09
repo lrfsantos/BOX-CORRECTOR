@@ -1,0 +1,80 @@
+/* box-corrector — Painel Local */
+:root {
+  --borda: #d4d4d8;
+  --texto: #18181b;
+  --fundo-suave: #fafafa;
+  --ok: #166534;
+  --erro: #b91c1c;
+}
+* { box-sizing: border-box; }
+body {
+  font-family: system-ui, -apple-system, "Segoe UI", sans-serif;
+  color: var(--texto);
+  max-width: 860px;
+  margin: 0 auto;
+  padding: 1rem;
+  line-height: 1.45;
+}
+header h1 { margin: 0; font-size: 1.4rem; }
+header p { margin: 0 0 1rem; color: #52525b; font-size: .9rem; }
+section { margin-bottom: 1.5rem; }
+h2 { font-size: 1.1rem; border-bottom: 1px solid var(--borda); padding-bottom: .3rem; }
+
+button {
+  font: inherit;
+  padding: .45rem .9rem;
+  border: 1px solid var(--borda);
+  border-radius: 6px;
+  background: var(--fundo-suave);
+  cursor: pointer;
+}
+button:hover:not(:disabled) { background: #f4f4f5; }
+button:disabled { opacity: .5; cursor: not-allowed; }
+
+#status.erro { color: var(--erro); }
+#status.ok { color: var(--ok); }
+
+#lista-turmas { list-style: none; padding: 0; }
+#lista-turmas li { padding: .35rem 0; }
+#lista-turmas .codigo { font-weight: 600; font-variant-numeric: tabular-nums; }
+#lista-turmas .nome { color: #52525b; margin-left: .4rem; }
+
+.cartao-turma {
+  border: 1px solid var(--borda);
+  border-radius: 8px;
+  padding: 1rem;
+  margin-bottom: 1rem;
+  background: var(--fundo-suave);
+}
+.cartao-turma[data-class-code] { border-left: 4px solid #2563eb; }
+.cartao-turma h3 { margin: 0 0 .6rem; font-size: 1rem; }
+.cartao-turma fieldset {
+  border: 1px solid var(--borda);
+  border-radius: 6px;
+  margin: .6rem 0;
+  padding: .5rem .8rem;
+}
+.cartao-turma legend { font-size: .85rem; font-weight: 600; }
+.cartao-turma label { display: block; margin: .3rem 0; font-size: .92rem; }
+.cartao-turma .aviso { color: #a16207; font-size: .85rem; margin: .2rem 0; }
+.cartao-turma textarea {
+  width: 100%;
+  min-height: 6rem;
+  font-family: ui-monospace, Consolas, monospace;
+  font-size: .85rem;
+  margin-top: .4rem;
+}
+.cartao-turma .preview-lista { display: block; font-size: .8rem; color: #52525b; }
+.cartao-turma .preview-lista.erro { color: var(--erro); }
+.somativa { margin-bottom: .5rem; }
+.somativa select { font: inherit; margin-left: .5rem; }
+
+#relatorio-texto {
+  background: var(--fundo-suave);
+  border: 1px solid var(--borda);
+  border-radius: 6px;
+  padding: .8rem;
+  white-space: pre-wrap;
+  font-family: ui-monospace, Consolas, monospace;
+  font-size: .85rem;
+}

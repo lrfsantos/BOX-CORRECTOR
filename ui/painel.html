@@ -1,0 +1,103 @@
+<!DOCTYPE html>
+<html lang="pt-BR">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>box-corrector — Painel Local</title>
+  <link rel="stylesheet" href="painel.css">
+</head>
+<body>
+  <header>
+    <h1>box-corrector</h1>
+    <p>Lançamento local e determinístico de notas formativas. Zero IA externa.</p>
+  </header>
+
+  <main>
+    <section id="acoes">
+      <button id="btn-scan" type="button">Escanear turmas</button>
+      <span id="status" role="status"></span>
+    </section>
+
+    <section id="turmas" hidden>
+      <h2>Turmas escaneadas</h2>
+      <ul id="lista-turmas"></ul>
+      <button id="btn-run" type="button" disabled>Iniciar lançamento</button>
+    </section>
+
+    <section id="config-turmas" hidden>
+      <h2>Configuração por turma</h2>
+      <div id="cartoes-turmas"></div>
+    </section>
+
+    <section id="relatorio" hidden>
+      <h2>Relatório de auditoria</h2>
+      <pre id="relatorio-texto"></pre>
+      <button id="btn-copiar" type="button">Copiar relatório</button>
+    </section>
+  </main>
+
+  <template id="tpl-cartao-turma">
+    <article class="cartao-turma">
+      <h3 class="titulo-turma"></h3>
+
+      <label><input type="checkbox" name="continuous" checked> Avaliação Contínua (Mid/Final): preencher 5,00 nos Pendentes</label>
+
+      <fieldset>
+        <legend>Lições de Consolidação (Unidades 1–8)</legend>
+        <label><input type="checkbox" name="lessons" checked> Gerar notas nos Pendentes</label>
+        <label>Faixa mínima <input type="text" name="lessonMin" value="7,00" size="6"></label>
+        <label>Faixa máxima <input type="text" name="lessonMax" value="10,00" size="6"></label>
+      </fieldset>
+
+      <fieldset>
+        <legend>Lições Web</legend>
+        <p class="aviso">Intocada automaticamente — sincronização externa.</p>
+      </fieldset>
+
+      <fieldset class="somativas">
+        <legend>Provas somativas (nunca recebem nota aleatória)</legend>
+        <div class="somativa" data-eval="Teste Oral Mid">
+          <strong>Teste Oral Mid (peso 10)</strong>
+          <select name="modo">
+            <option value="manual" selected>Preenchimento Manual (pular)</option>
+            <option value="list">Colar Lista (Nome Nota)</option>
+          </select>
+          <textarea name="lista" hidden placeholder="Nome Nota — uma linha por aluno. Ex:&#10;Ana Silva 8,5&#10;Bruno Souza	9,00"></textarea>
+          <span class="preview-lista"></span>
+        </div>
+        <div class="somativa" data-eval="Teste Oral Final">
+          <strong>Teste Oral Final (peso 20)</strong>
+          <select name="modo">
+            <option value="manual" selected>Preenchimento Manual (pular)</option>
+            <option value="list">Colar Lista (Nome Nota)</option>
+          </select>
+          <textarea name="lista" hidden></textarea>
+          <span class="preview-lista"></span>
+        </div>
+        <div class="somativa" data-eval="Teste Escrito Mid">
+          <strong>Teste Escrito Mid (peso 20)</strong>
+          <select name="modo">
+            <option value="manual" selected>Preenchimento Manual (pular)</option>
+            <option value="list">Colar Lista (Nome Nota)</option>
+          </select>
+          <textarea name="lista" hidden></textarea>
+          <span class="preview-lista"></span>
+        </div>
+        <div class="somativa" data-eval="Teste Escrito Final">
+          <strong>Teste Escrito Final (peso 20)</strong>
+          <select name="modo">
+            <option value="manual" selected>Preenchimento Manual (pular)</option>
+            <option value="list">Colar Lista (Nome Nota)</option>
+          </select>
+          <textarea name="lista" hidden></textarea>
+          <span class="preview-lista"></span>
+        </div>
+      </fieldset>
+
+      <label><input type="checkbox" name="publish"> Publicar notas ao finalizar esta turma (boletim impresso)</label>
+    </article>
+  </template>
+
+  <script src="painel.js"></script>
+</body>
+</html>

@@ -91,8 +91,16 @@ async function main() {
       '(ex.: "Lições de Consolidação" e "Teste Escrito") e ABRA um modal ' +
       'verde de "Lançar" ("Inserir nota de 0 a X").');
     snapshot.stages.assessments = await captureCleanHTML(page);
-    // Modal aberto: procura por papel de diálogo ou contêiner de modal.
-    snapshot.stages.modal = await captureCleanHTML(page, '[role="dialog"], .modal, .modal-dialog, [class*="modal" i]');
+    // Modal aberto: só contêineres VISÍVEIS (offsetParent !== null); null
+    // se não houver, sem nunca quebrar o writeSnapshot() logo abaixo.
+    snapshot.stages.modal = await page.evaluate(() => {
+      const els = document.querySelectorAll('[role="dialog"], .modal, .modal-dialog, [class*="modal" i]');
+      const el = [...els].find(e => e.offsetParent !== null && e.innerHTML.trim());
+      if (!el) return null;
+      const clone = el.cloneNode(true);
+      clone.querySelectorAll('script, svg, style, img, noscript, iframe, link').forEach(n => n.remove());
+      return { url: location.href, title: document.title, html: clone.outerHTML };
+    });
     writeSnapshot();
     console.log('Estágios "assessments" e "modal" gravados em ' + CFG.SNAPSHOT_FILE);
 
