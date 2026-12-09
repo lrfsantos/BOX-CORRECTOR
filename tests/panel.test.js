@@ -107,6 +107,7 @@ test('POST /api/run: isolamento de payload entre duas turmas simultâneas', asyn
 });
 
 test('POST /api/run BLOQUEIA modo inválido e prova com preenchimento aleatório', async () => {
+  const seenPublish = [];
   const p = await startPanel();
   const call = (cfg) => fetch(p.url + 'api/run', {
     method: 'POST',
@@ -124,9 +125,61 @@ test('POST /api/run BLOQUEIA modo inválido e prova com preenchimento aleatório
   assert.equal(prova.ok, false);
   assert.match(prova.error, /somativa/);
 
+  // null e array passavam como 'object' — agora bloqueados
+  const nulo = await call({ lessonMin: '7,00', lessonMax: '10,00', summative: { 'Avaliação Contínua Mid': null }, publish: false });
+  assert.equal(nulo.ok, false);
+  assert.match(nulo.error, /só Manual ou Colar Lista/);
+  const lista = await call({ lessonMin: '7,00', lessonMax: '10,00', summative: { 'Avaliação Contínua Mid': [] }, publish: false });
+  assert.equal(lista.ok, false);
+  // lista colada legítima passa (com adapter funcional)
+  const painelOk = await startPanel({
+    execute: async (code) => { const { newClassReport } = await import('../lib/panel.js'); return newClassReport(code); },
+  });
+  const okLista = await fetch(painelOk.url + 'api/run', {
+    method: 'POST',
+    headers: { 'Content-Type': 'application/json' },
+    body: JSON.stringify({ classes: { 'MAST1-0069': { lessonMin: '7,00', lessonMax: '10,00', summative: { 'Teste Oral Mid': { list: 'Ana 8,5' } }, publish: false } } }),
+  }).then(r => r.json());
+  assert.equal(okLista.ok, true);
+
+  // publish truthy acidental ('false' em string) é normalizado para false
+  const pub = await startPanel({
+    execute: async (code, cfg) => { seenPublish.push(cfg.publish); const { newClassReport } = await import('../lib/panel.js'); return newClassReport(code); },
+  });
+  seenPublish.length = 0;
+  await fetch(pub.url + 'api/run', {
+    method: 'POST',
+    headers: { 'Content-Type': 'application/json' },
+    body: JSON.stringify({ classes: { 'MAST1-0069': { lessonMin: '7,00', lessonMax: '10,00', summative: {}, publish: 'false' } } }),
+  });
+  assert.equal(seenPublish[0], false);
+
+  // JSON quebrado => 400 (não 500)
+  const quebrado = await fetch(p.url + 'api/run', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: '{invalido' });
+  assert.equal(quebrado.status, 400);
+
+  // falha de validação NÃO muda o status para 'error' nem trava a próxima execução
+  const st = await (await fetch(p.url + 'api/state')).json();
+  assert.equal(st.status, 'idle');
+
   // turma sem código
   const semCodigo = await call({});
   assert.equal(semCodigo.ok, false);
+});
+
+test('POST /api/scan: 409 durante varredura ou execução', async () => {
+  let release;
+  const gate = new Promise(r => { release = r; });
+  const p = await startPanel({
+    scan: async () => { await gate; return fakeClasses; },
+  });
+  const first = fetch(p.url + 'api/scan', { method: 'POST', body: '{}' });
+  await new Promise(r => setTimeout(r, 50));
+  const second = await fetch(p.url + 'api/scan', { method: 'POST', body: '{}' });
+  assert.equal(second.status, 409);
+  release();
+  const r1 = await (await first).json();
+  assert.equal(r1.ok, true);
 });
 
 test('POST /api/run: faixa de lições com vírgula é convertida e validada', async () => {
