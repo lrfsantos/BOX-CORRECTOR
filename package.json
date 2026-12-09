@@ -5,8 +5,10 @@
   "type": "module",
   "main": "inspect.js",
   "scripts": {
+    "start": "node iniciar.js",
     "test": "node --test",
-    "inspect": "node inspect.js"
+    "inspect": "node inspect.js",
+    "sanitize": "node sanitize.js"
   },
   "engines": {
     "node": ">=20"

@@ -1,0 +1,48 @@
+// ============================================================
+// box-corrector — ORQUESTRADOR PRINCIPAL
+//
+//   npm start   (== node iniciar.js)
+//
+// Sobe o Painel Local, abre o Edge maximizado com duas abas (portal
+// para login manual + painel) e garante encerramento limpo.
+// O adapter real do portal chega na Rodada 2B (lib/cnabox.js).
+// ============================================================
+import CFG from './lib/config.js';
+import { createPanel } from './lib/panel.js';
+import { launch } from './lib/browser.js';
+import { newSessionFile, saveState, cleanup } from './lib/session.js';
+
+let encerrando = false;
+
+async function shutdown({ panel, browser }) {
+  if (encerrando) return;
+  encerrando = true;
+  console.log('\nEncerrando…');
+  try { if (panel) await panel.close(); } catch { /* já fechado */ }
+  try { if (browser) await browser.close(); } catch { /* já fechado */ }
+  cleanup();
+  process.exit(0);
+}
+
+async function main() {
+  newSessionFile();
+  const panel = await createPanel({});
+  console.log('Painel Local: ' + panel.url);
+  console.log('(URL com token de execução — não compartilhe.)');
+
+  const { browser, context, page, kind } = await launch({ headless: false });
+  console.log('Navegador: ' + kind);
+  await page.goto(CFG.PORTAL_URL, { waitUntil: 'domcontentloaded' });
+
+  // Segunda aba: o painel local junto do portal.
+  const panelPage = await context.newPage();
+  await panelPage.goto(panel.url, { waitUntil: 'domcontentloaded' });
+
+  process.on('SIGINT', () => shutdown({ panel, browser }));
+  process.on('SIGTERM', () => shutdown({ panel, browser }));
+  console.log('\nFaça o login no portal e use o painel. Ctrl+C para encerrar.');
+
+  await saveState(context);
+}
+
+main().catch(err => { console.error('ERRO:', err.message); process.exitCode = 1; });
