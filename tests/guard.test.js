@@ -40,6 +40,11 @@ test('validateGradeValue BLOQUEIA fora do teto, negativas e teto ausente', () =>
   assert.equal(validateGradeValue('xpto', 10).ok, false);
 });
 
+test('validateGradeValue: teto null NUNCA vira 0 — bloqueia mesmo com nota 0', () => {
+  assert.equal(validateGradeValue(0, null).ok, false);
+  assert.equal(validateGradeValue(0, '').ok, false);
+});
+
 // --- Provas nunca recebem nota aleatória ---------------------------------
 test('Teste Oral e Teste Escrito são somativos', () => {
   assert.equal(isSummativeEvaluation('Teste Oral (Midterm)'), true);

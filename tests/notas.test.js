@@ -65,6 +65,14 @@ test('matcher: nome parcial retorna MATCH só com EXATAMENTE 1 compatível', () 
   assert.equal(findStudentGrade('Lucas', alunos).status, 'MATCH');
 });
 
+test('matcher: nome parcial por TOKENS — "ana" NÃO casa com "Mariana Silva"', () => {
+  const alunos = [{ name: 'Mariana Silva' }];
+  assert.equal(findStudentGrade('Ana', alunos).status, 'MISSING');
+  // mas token completo em qualquer posição casa: "silva mariana" => MATCH
+  const r = findStudentGrade('Silva Mariana', [{ name: 'Mariana Silva' }]);
+  assert.equal(r.status, 'MATCH');
+});
+
 test('matcher: dois homônimos => AMBIGUOUS (campo fica em branco)', () => {
   const alunos = [{ name: 'Lucas Mendes' }, { name: 'Lucas Prado' }];
   const r = findStudentGrade('lucas', alunos);
@@ -99,6 +107,12 @@ test('formatGradeBR bloqueia (null) fora de [0, teto]', () => {
   assert.equal(formatGradeBR('abc', 10), null);
 });
 
+test('formatGradeBR: teto ausente (null) NUNCA vira 0 — bloqueia mesmo com nota 0', () => {
+  assert.equal(formatGradeBR(0, null), null);
+  assert.equal(formatGradeBR(0, ''), null);
+  assert.equal(formatGradeBR(0, 'xpto'), null);
+});
+
 // --- Gerador (somente Lições de Consolidação) ---------------------------
 test('gerador devolve nota formatada dentro da faixa 7,00-10,00', () => {
   for (let i = 0; i < 50; i++) {
@@ -116,8 +130,17 @@ test('createClassStore: dados de uma turma nunca vazam para outra', () => {
   store.setList('MAST1-0070', 'Teste Escrito Midterm', [{ name: 'Bia', grade: 9 }]);
   assert.equal(store.getList('MAST1-0069', 'Teste Escrito Midterm')[0].name, 'Ana');
   assert.equal(store.getList('MAST1-0070', 'Teste Escrito Midterm')[0].name, 'Bia');
+  // caixa/espaço diferentes apontam para a MESMA turma (chave normalizada)
+  assert.equal(store.getList('mast1-0069 ', 'Teste Escrito Midterm')[0].name, 'Ana');
   store.setGrade('MAST1-0069', 'ana', 'Mid', '5,00');
   assert.equal(store.getGrade('MAST1-0069', 'ana', 'Mid'), '5,00');
   assert.equal(store.getGrade('MAST1-0070', 'ana', 'Mid'), null);
   assert.deepEqual(store.classCodes().sort(), ['MAST1-0069', 'MAST1-0070']);
+});
+
+test('createClassStore: rejeita código de turma vazio', () => {
+  const store = createClassStore();
+  assert.throws(() => store.setList('', 'Mid', []), /código de turma ausente/);
+  assert.throws(() => store.setList('   ', 'Mid', []), /código de turma ausente/);
+  assert.throws(() => store.getGrade(null, 'ana', 'Mid'), /código de turma ausente/);
 });
