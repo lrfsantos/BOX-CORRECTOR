@@ -6,7 +6,7 @@ Registro das rodadas de auditoria conduzidas pela IA Auditora
 ---
 
 ## Rodada 1 — Estrutura, núcleo puro, coletor e testes
-**Data:** 2026-12-09 · **Branch:** master
+**Data:** 2026-12-09 · **Branch:** main · **Commits:** `f61c60b`
 
 Escopo contratado (ver SPEC.md §5): sem seletores reais do cnabox e
 sem cliques de salvamento nesta rodada.
