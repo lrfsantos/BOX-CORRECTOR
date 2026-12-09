@@ -3,17 +3,23 @@
 //
 //   node inspect.js
 //
-// Abre o cnabox.com.br em modo VISÍVEL (headless: false), aguarda o
-// login manual do professor e pausa 2 vezes via ENTER no terminal:
+// Abre o cnabox.com.br em modo VISÍVEL (headless: false, Edge
+// maximizado), aguarda o login manual do professor e pausa via
+// ENTER no terminal em TRÊS momentos. Cada ENTER grava
+// tmp/cnabox-snapshot.json INCREMENTALMENTE (nada se perde se a
+// janela fechar antes do fim):
 //
-//   Pausa 1: na lista de TURMAS -> captura o HTML limpo.
-//   Pausa 2: dentro de uma turma, com pelo menos DOIS accordions
+//   Pausa 1: tela pós-login — "Selecione uma escola"/"Unidade de
+//            negócio" e o botão "Escolher escola" (inclui o modal
+//            "Detalhes da versão", se aparecer).
+//   Pausa 2: tela de TURMAS (código à esquerda abaixo do header
+//            "Turma" + nome opcional de estado/país).
+//   Pausa 3: dentro de uma turma, com pelo menos DOIS accordions
 //            expandidos (ex.: "Lições de Consolidação" e "Teste
-//            Escrito") e um modal verde de "Lançar" ABERTO ->
-//            captura accordions, colunas Situação/Peso, botão
-//            Lançar e o modal com o texto "Inserir nota de 0 a X".
+//            Escrito") e o modal verde de "Lançar" ABERTO
+//            ("Inserir nota de 0 a X").
 //
-// Salva tudo em tmp/cnabox-snapshot.json (HTML sem <script>/<svg>).
+// HTML limpo: zero screenshots; sem <script>, <style>, <svg>, <img>.
 // NENHUM clique de salvamento é dado aqui; este script é somente
 // leitura do DOM.
 // ============================================================
@@ -30,18 +36,14 @@ const waitEnter = async (rl, message) => {
   await rl.question('Aperte ENTER para continuar...');
 };
 
-// HTML limpo: sem <script>, <svg>, <style>, <noscript>, <iframe>.
+// HTML limpo: sem <script>, <svg>, <style>, <img>, <noscript>, <iframe>.
 async function captureCleanHTML(page, selector = 'body') {
   return page.evaluate((sel) => {
     const el = document.querySelector(sel);
     if (!el) return null;
     const clone = el.cloneNode(true);
-    clone.querySelectorAll('script, svg, style, noscript, iframe, link').forEach(n => n.remove());
-    return {
-      url: location.href,
-      title: document.title,
-      html: clone.outerHTML,
-    };
+    clone.querySelectorAll('script, svg, style, img, noscript, iframe, link').forEach(n => n.remove());
+    return { url: location.href, title: document.title, html: clone.outerHTML };
   }, selector);
 }
 
@@ -54,36 +56,49 @@ async function main() {
   const { browser, context, page, kind } = await launch({ headless: false });
   console.log('Navegador: ' + kind);
 
+  // Diretório e arquivo prontos desde o início; cada ENTER grava o
+  // estágio no JSON (salvamento incremental).
+  fs.mkdirSync(path.dirname(CFG.SNAPSHOT_FILE), { recursive: true });
+  const snapshot = {
+    capturedAt: new Date().toISOString(),
+    portalUrl: CFG.PORTAL_URL,
+    browser: kind,
+    stages: {},
+  };
+  const writeSnapshot = () =>
+    fs.writeFileSync(CFG.SNAPSHOT_FILE, JSON.stringify(snapshot, null, 2), 'utf8');
+
   try {
     await page.goto(CFG.PORTAL_URL, { waitUntil: 'domcontentloaded' });
-    await waitEnter(rl, 'FAÇA O LOGIN manualmente no portal e navegue até a LISTA DE TURMAS.');
 
-    const classes = await captureCleanHTML(page);
+    await waitEnter(rl,
+      'FAÇA O LOGIN. Fique na tela pós-login de seleção ' +
+      '("Selecione uma escola" / "Unidade de negócio" / botão "Escolher escola"). ' +
+      'Se o modal "Detalhes da versão" aparecer, deixe-o aberto.');
+    snapshot.stages.school = await captureCleanHTML(page);
+    writeSnapshot();
+    console.log('Estágio "school" gravado em ' + CFG.SNAPSHOT_FILE);
 
-    await waitEnter(
-      rl,
+    await waitEnter(rl,
+      'Escolha a escola e vá até a LISTA DE TURMAS (código da turma à ' +
+      'esquerda abaixo do header "Turma").');
+    snapshot.stages.classes = await captureCleanHTML(page);
+    writeSnapshot();
+    console.log('Estágio "classes" gravado em ' + CFG.SNAPSHOT_FILE);
+
+    await waitEnter(rl,
       'ENTRE em uma turma, EXPANDA pelo menos DOIS accordions ' +
-      '(ex.: "Lições de Consolidação" e "Teste Escrito") e ABRA um modal verde de "Lançar".'
-    );
+      '(ex.: "Lições de Consolidação" e "Teste Escrito") e ABRA um modal ' +
+      'verde de "Lançar" ("Inserir nota de 0 a X").');
+    snapshot.stages.assessments = await captureCleanHTML(page);
+    // Modal aberto: procura por papel de diálogo ou contêiner de modal.
+    snapshot.stages.modal = await captureCleanHTML(page, '[role="dialog"], .modal, .modal-dialog, [class*="modal" i]');
+    writeSnapshot();
+    console.log('Estágios "assessments" e "modal" gravados em ' + CFG.SNAPSHOT_FILE);
 
-    const assessments = await captureCleanHTML(page);
-    // Procura o modal aberto por elementos com papel de diálogo na página.
-    const modal = await captureCleanHTML(page, '[role="dialog"], .modal, .modal-dialog, [class*="modal" i]');
-
-    const snapshot = {
-      capturedAt: new Date().toISOString(),
-      portalUrl: CFG.PORTAL_URL,
-      browser: kind,
-      stages: { classes, assessments, modal },
-    };
-
-    fs.mkdirSync(path.dirname(CFG.SNAPSHOT_FILE), { recursive: true });
-    fs.writeFileSync(CFG.SNAPSHOT_FILE, JSON.stringify(snapshot, null, 2), 'utf8');
-    console.log('\nSnapshot salvo em: ' + CFG.SNAPSHOT_FILE);
-    console.log('Tamanhos (HTML limpo): classes=' + (classes?.html?.length ?? 0) +
-      ' avaliacoes=' + (assessments?.html?.length ?? 0) +
-      ' modal=' + (modal?.html?.length ?? 0));
-
+    console.log('\nSnapshot completo. Tamanhos (HTML limpo): ' +
+      Object.entries(snapshot.stages)
+        .map(([k, v]) => k + '=' + (v?.html?.length ?? 0)).join(' '));
     await saveState(context);
   } finally {
     rl.close();
