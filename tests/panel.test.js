@@ -97,10 +97,10 @@ test('POST /api/run: isolamento de payload entre duas turmas simultâneas', asyn
     } }),
   })).json();
   assert.equal(r.ok, true);
-  // cada turma recebeu EXATAMENTE a própria config
+  // cada turma recebeu EXATAMENTE a própria config (faixa já numérica)
   assert.deepEqual(seen, [
-    { code: 'MAST1-0069', continuous: true, publish: false, min: '7,00' },
-    { code: 'MAST1-0070', continuous: false, publish: true, min: '8,00' },
+    { code: 'MAST1-0069', continuous: true, publish: false, min: 7 },
+    { code: 'MAST1-0070', continuous: false, publish: true, min: 8 },
   ]);
   assert.match(r.report.text, /MAST1-0069/);
   assert.match(r.report.text, /Lançadas automaticamente: 5/);
@@ -127,4 +127,48 @@ test('POST /api/run BLOQUEIA modo inválido e prova com preenchimento aleatório
   // turma sem código
   const semCodigo = await call({});
   assert.equal(semCodigo.ok, false);
+});
+
+test('POST /api/run: faixa de lições com vírgula é convertida e validada', async () => {
+  const seen = [];
+  const p = await startPanel({
+    execute: async (code, cfg) => {
+      seen.push({ min: cfg.lessonMin, max: cfg.lessonMax });
+      const { newClassReport } = await import('../lib/panel.js');
+      return newClassReport(code);
+    },
+  });
+  const call = (cfg) => fetch(p.url + 'api/run', {
+    method: 'POST',
+    headers: { 'Content-Type': 'application/json' },
+    body: JSON.stringify({ classes: { 'MAST1-0069': cfg } }),
+  }).then(r => r.json());
+
+  const ok = await call({ lessonMin: '7,00', lessonMax: '10,00', summative: {}, publish: false });
+  assert.equal(ok.ok, true);
+  assert.deepEqual(seen[0], { min: 7, max: 10 }); // numéricos limpos
+
+  const invertida = await call({ lessonMin: '10,00', lessonMax: '7,00', summative: {}, publish: false });
+  assert.equal(invertida.ok, false);
+  assert.match(invertida.error, /faixa.*inválida/);
+
+  const acima = await call({ lessonMin: '9,00', lessonMax: '15,00', summative: {}, publish: false });
+  assert.equal(acima.ok, false);
+});
+
+test('POST /api/run: 409 Conflict em chamada dupla (duplo clique)', async () => {
+  let release;
+  const gate = new Promise(r => { release = r; });
+  const p = await startPanel({
+    execute: async (code) => { await gate; const { newClassReport } = await import('../lib/panel.js'); return newClassReport(code); },
+  });
+  const body = JSON.stringify({ classes: { 'MAST1-0069': { lessonMin: '7,00', lessonMax: '10,00', summative: {}, publish: false } } });
+  const first = fetch(p.url + 'api/run', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body });
+  await new Promise(r => setTimeout(r, 50)); // deixa a 1ª entrar em 'running'
+  const second = await fetch(p.url + 'api/run', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body });
+  assert.equal(second.status, 409);
+  assert.equal((await second.json()).error, 'execução já em andamento');
+  release();
+  const r1 = await (await first).json();
+  assert.equal(r1.ok, true);
 });
