@@ -1,0 +1,24 @@
+{
+  "name": "box-corrector",
+  "version": "0.1.0",
+  "description": "Lançamento local e determinístico de notas formativas no portal CNA Box (www.cnabox.com.br). Sem IA externa.",
+  "type": "module",
+  "main": "inspect.js",
+  "scripts": {
+    "test": "node --test",
+    "inspect": "node inspect.js"
+  },
+  "engines": {
+    "node": ">=20"
+  },
+  "dependencies": {
+    "playwright-core": "^1.45.0"
+  },
+  "keywords": [
+    "cna",
+    "box",
+    "notas",
+    "automacao"
+  ],
+  "license": "MIT"
+}
