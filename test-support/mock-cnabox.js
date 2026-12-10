@@ -111,7 +111,7 @@ function detalhesView(t) {
     <div id="accordion-avaliacao">
       ${painel(5, 'Avaliação Contínua',
     avaliacaoRow('Continuous Performance - MID', '5,0', 'Realizado') +
-    avaliacaoRow('Continuous Performance - FINAL', '5,0', 'Pendente', lancar('Continuous Performance - FINAL', '5')))}
+    avaliacaoRow('Continuous Performance - FINAL', '5,0', 'Realizado'))}
       ${painel(4, 'Lições de Consolidação',
     [1, 2, 3, 4].map(u => avaliacaoRow(`Consolidation Activities - U${u}`, '1,25', 'Realizado')).join('') +
     [5, 6, 7, 8].map(u => avaliacaoRow(`Consolidation Activities - U${u}`, '1,25', 'Pendente',

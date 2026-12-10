@@ -87,7 +87,11 @@ async function savedAte(quantidade) {
 test('2B-2: DRY_RUN=true varre, preenche em simulação e NUNCA salva', async (t) => {
   pularSeSemNavegador(t);
   await resetar();
-  const { classes, report } = await executar(true, config(false));
+  const cfgManual = {
+    ...config(false),
+    summative: { 'Oral Test Final': 'manual', 'Written Test Final': 'manual' },
+  };
+  const { classes, report } = await executar(true, cfgManual);
 
   // Blacklist filtrada em scan() sem abortar a listagem.
   assert.deepEqual(classes.map(c => c.code), ['MAST1-0069']);
@@ -97,6 +101,11 @@ test('2B-2: DRY_RUN=true varre, preenche em simulação e NUNCA salva', async (t
   assert.deepEqual(saved, {}, 'DRY_RUN=true não pode gravar nenhuma nota');
 
   assert.ok(report.pending.some(p => /DRY_RUN=true/.test(p.reason) && /simulação/.test(p.reason)));
+  // O modal real usa div.row + input[name="Nota"]: 4 unidades x 6 alunos = 24 campos.
+  const simulados = report.pending
+    .filter(p => /DRY_RUN=true/.test(p.reason))
+    .reduce((soma, p) => soma + Number(/(\d+) campo\(s\)/.exec(p.reason)?.[1] ?? 0), 0);
+  assert.equal(simulados, 24, 'DRY_RUN deve preencher 24 campos em simulação');
   // Lições Web jamais aberta (nem mesmo no clone).
   const abertas = await page.evaluate(() => window._mockAbertas || []);
   assert.ok(!abertas.includes('avaliacao3'), 'accordion Lições Web foi aberto');
@@ -107,9 +116,8 @@ test('2B-2: DRY_RUN=false contra o mock preenche, valida tetos e publica só se 
   await resetar();
   const { report } = await executar(false, config(true));
 
-  const saved = await savedAte(7);
+  const saved = await savedAte(6);
   const esperadas = [
-    'Continuous Performance - FINAL',
     ...[5, 6, 7, 8].map(u => `Consolidation Activities - U${u}`),
     ORAL, ESCRITO,
   ];
@@ -122,14 +130,13 @@ test('2B-2: DRY_RUN=false contra o mock preenche, valida tetos e publica só se 
     }
   }
 
-  // Avaliação Contínua => 5,00; Lições => faixa 7,00–10,00.
-  assert.equal(saved['Continuous Performance - FINAL'].alunos['Aluno Teste 1'].nota, '5,00');
+  // Lições => faixa 7,00–10,00 (Avaliação Contínua já está Realizado no mock).
   for (const u of [5, 6, 7, 8]) {
     const v = Number(saved[`Consolidation Activities - U${u}`].alunos['Aluno Teste 1'].nota.replace(',', '.'));
     assert.ok(v >= 7 && v <= 10, `lição U${u} fora da faixa: ${v}`);
   }
-  // 1 avaliação contínua + 4 lições, 6 alunos cada = 30 campos.
-  assert.equal(report.autoFilled, 30);
+  // 4 lições (U5-U8), 6 alunos cada = 24 campos (contínua já Realizado).
+  assert.equal(report.autoFilled, 24);
 
   // Provas: lista colada, teto dinâmico e toggle SIM/NÃO.
   assert.equal(saved[ESCRITO].alunos['Aluno Teste 1'].nota, '15,50');
