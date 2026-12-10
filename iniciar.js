@@ -27,7 +27,7 @@ async function shutdown({ panel, browser }) {
 
 async function main() {
   newSessionFile();
-  const { browser, context, page, kind } = await launch({ headless: false });
+  const { browser, context, page, kind } = await launch({ headless: false, viewport: null });
   console.log('Navegador: ' + kind);
   await page.goto(CFG.PORTAL_URL, { waitUntil: 'domcontentloaded' });
 
