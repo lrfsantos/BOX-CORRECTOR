@@ -9,6 +9,7 @@
 // ============================================================
 import CFG from './lib/config.js';
 import { createPanel } from './lib/panel.js';
+import { createCnabox } from './lib/cnabox.js';
 import { launch } from './lib/browser.js';
 import { newSessionFile, saveState, cleanup } from './lib/session.js';
 
@@ -26,13 +27,16 @@ async function shutdown({ panel, browser }) {
 
 async function main() {
   newSessionFile();
-  const panel = await createPanel({});
-  console.log('Painel Local: ' + panel.url);
-  console.log('(URL com token de execução — não compartilhe.)');
-
   const { browser, context, page, kind } = await launch({ headless: false });
   console.log('Navegador: ' + kind);
   await page.goto(CFG.PORTAL_URL, { waitUntil: 'domcontentloaded' });
+
+  // Adapter real do portal (DRY_RUN=true: só varre e relata, nunca salva).
+  const adapter = await createCnabox({ page });
+  const panel = await createPanel({ adapter });
+  console.log('Painel Local: ' + panel.url);
+  console.log('(URL com token de execução — não compartilhe.)');
+  if (process.env.DRY_RUN !== 'false') console.log('DRY_RUN=true: o robô NÃO salva nada (2B-2 pendente).');
 
   // Segunda aba: o painel local junto do portal.
   const panelPage = await context.newPage();

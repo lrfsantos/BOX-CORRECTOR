@@ -47,6 +47,33 @@ async function captureCleanHTML(page, selector = 'body') {
   }, selector);
 }
 
+// Login automático OPCIONAL: só se BOX_USER/BOX_PASS estiverem no ambiente.
+// Credenciais nunca ficam em arquivo; sem elas, o login é manual.
+async function autoLogin(page) {
+  const user = process.env.BOX_USER;
+  const pass = process.env.BOX_PASS;
+  if (!user || !pass) return false;
+  try {
+    const userInput = page.locator(
+      'input[type="email"], input[name*="email" i], input[name*="user" i], input[name*="login" i], input[type="text"]:not([type="password"])',
+    ).first();
+    const passInput = page.locator('input[type="password"]').first();
+    await userInput.fill(user, { timeout: 10000 });
+    await passInput.fill(pass, { timeout: 10000 });
+    await Promise.all([
+      page.waitForNavigation({ waitUntil: 'domcontentloaded', timeout: 30000 }).catch(() => {}),
+      page.locator(
+        'button[type="submit"], input[type="submit"], button:has-text("Entrar"), button:has-text("Acessar"), button:has-text("Log in")',
+      ).first().click().catch(async () => { await passInput.press('Enter'); }),
+    ]);
+    console.log('Login automático realizado (credenciais do ambiente).');
+    return true;
+  } catch {
+    console.log('Login automático falhou — faça o login manualmente na janela.');
+    return false;
+  }
+}
+
 async function main() {
   newSessionFile();
   const rl = readline.createInterface({ input, output });
@@ -70,11 +97,13 @@ async function main() {
 
   try {
     await page.goto(CFG.PORTAL_URL, { waitUntil: 'domcontentloaded' });
+    await autoLogin(page);
 
     await waitEnter(rl,
-      'FAÇA O LOGIN. Fique na tela pós-login de seleção ' +
+      'CONFIRA: você deve estar na tela pós-login de seleção ' +
       '("Selecione uma escola" / "Unidade de negócio" / botão "Escolher escola"). ' +
-      'Se o modal "Detalhes da versão" aparecer, deixe-o aberto.');
+      'Se o modal "Detalhes da versão" aparecer, deixe-o aberto. ' +
+      '(Se o login automático não rodou, faça o login agora.)');
     snapshot.stages.school = await captureCleanHTML(page);
     writeSnapshot();
     console.log('Estágio "school" gravado em ' + CFG.SNAPSHOT_FILE);
