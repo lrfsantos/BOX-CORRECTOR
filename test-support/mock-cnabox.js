@@ -128,12 +128,16 @@ function detalhesView(t) {
     </div></div>`;
 }
 
+// Mesma anatomia SmartAdmin do portal real (validada no DUMP da auditoria).
 function alunoRows() {
-  return ALUNOS.map(nome => `<tr>
-    <td>${nome}</td>
-    <td><label>Não <input type="checkbox" class="eval-toggle" data-aluno="${nome}"> Sim</label></td>
-    <td><input type="text" class="grade-input" data-aluno="${nome}" value="0,00" maxlength="6"></td>
-  </tr>`).join('');
+  return ALUNOS.map(nome => `<div class="row">
+    <section class="col col-6"><label class="toggle" data-aluno="${nome}">
+      <input type="checkbox" name="Realizada" data-aluno="${nome}">
+      <i data-swchon-text="Sim" data-swchoff-text="Não"></i> ${nome}
+    </label></section>
+    <section class="col col-6"><label class="input"><input type="text" name="Nota"
+      class="decimal-no-negative" data-aluno="${nome}" value="0,00" maxlength="6"></label></section>
+  </div>`).join('');
 }
 
 function shell(views) {
@@ -146,8 +150,8 @@ function shell(views) {
       <div id="modal-eval-label"></div>
       <div>Data da Realização: 09/12/2026</div>
       <div id="max-grade-hint">INSERIR NOTA DE 0,00 A <strong id="modal-max">10,00</strong></div>
-      <table><thead><tr><th>Aluno</th><th>AVALIAÇÃO REALIZADA</th><th>Nota</th></tr></thead>
-      <tbody id="modal-alunos">${alunoRows()}</tbody></table>
+      <div><b>Aluno</b> <b>Avaliação realizada</b> <b>Nota</b> <small>(inserir nota de 0,00 a 10,00)</small></div>
+      <div id="modal-alunos">${alunoRows()}</div>
       <label><input type="checkbox" id="modal-publicar"> Publicar imediatamente</label>
       <div style="margin-top:1rem;"><button id="modal-cancelar">Cancelar</button>
       <button id="modal-salvar" class="lancar-btn">Salvar</button></div>
@@ -194,8 +198,8 @@ function shell(views) {
         var max = btn.getAttribute('data-max') || '10';
         document.getElementById('modal-eval-label').textContent = atual;
         document.getElementById('modal-max').textContent = Number(max).toFixed(2).replace('.', ',');
-        document.querySelectorAll('.grade-input').forEach(function (i) { i.value = '0,00'; });
-        document.querySelectorAll('.eval-toggle').forEach(function (i) { i.checked = false; });
+        document.querySelectorAll('#modal-alunos input[name="Nota"]').forEach(function (i) { i.value = '0,00'; });
+        document.querySelectorAll('#modal-alunos input[name="Realizada"]').forEach(function (i) { i.checked = false; });
         document.getElementById('modal-publicar').checked = false;
         modal.style.display = 'flex';
         return;
@@ -205,12 +209,12 @@ function shell(views) {
       }
       if (t && t.id === 'modal-salvar') {
         var alunos = {};
-        document.querySelectorAll('#modal-alunos tr').forEach(function (row) {
-          var inp = row.querySelector('.grade-input');
+        document.querySelectorAll('#modal-alunos div.row').forEach(function (row) {
+          var inp = row.querySelector('input[name="Nota"]');
           if (!inp) return;
           alunos[inp.getAttribute('data-aluno')] = {
             nota: inp.value,
-            feito: !!row.querySelector('.eval-toggle').checked
+            feito: !!row.querySelector('input[name="Realizada"]').checked
           };
         });
         var payload = {
