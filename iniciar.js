@@ -5,7 +5,7 @@
 //
 // Sobe o Painel Local, abre o Edge maximizado com duas abas (portal
 // para login manual + painel) e garante encerramento limpo.
-// O adapter real do portal chega na Rodada 2B (lib/cnabox.js).
+// Adapter real do portal: lib/cnabox.js (Rodada 2B).
 // ============================================================
 import CFG from './lib/config.js';
 import { createPanel } from './lib/panel.js';
@@ -36,7 +36,7 @@ async function main() {
   const panel = await createPanel({ adapter });
   console.log('Painel Local: ' + panel.url);
   console.log('(URL com token de execução — não compartilhe.)');
-  if (process.env.DRY_RUN !== 'false') console.log('DRY_RUN=true: o robô NÃO salva nada (2B-2 pendente).');
+  if (process.env.DRY_RUN !== 'false') console.log('DRY_RUN=true: o robô preenche em simulação e NÃO salva nada.');
 
   // Segunda aba: o painel local junto do portal.
   const panelPage = await context.newPage();

@@ -1,0 +1,148 @@
+// ============================================================
+// box-corrector — End-to-end contra o clone mock local (2B-2)
+// Nada aqui toca o portal real. ZERO imagens/screenshots:
+// toda verificação é feita por texto, DOM e JSON.
+// ============================================================
+import { test } from 'node:test';
+import assert from 'node:assert/strict';
+import { startMock } from '../test-support/mock-cnabox.js';
+
+const ORAL = 'Oral Test - FINAL';
+const ESCRITO = 'Written Test - FINAL';
+
+const ORAL_LISTA = [
+  'Aluno Teste 1 9,50', 'Aluno Teste 2 8,00', 'Aluno Teste 3 7,50',
+  'Aluno Teste 4 10,00', 'Aluno Teste 5 6,00', 'Aluno Teste 6 21,00', // 21 > teto 20
+].join('\n');
+const ESCRITO_LISTA = [
+  'Aluno Teste 1 15,50', 'Aluno Teste 2 20,00', 'Aluno Teste 3 18,00',
+  'Aluno Teste 4 12,00', 'Aluno Teste 5 0,00', 'Aluno Teste 6 19,50',
+].join('\n');
+
+function config(publish) {
+  return {
+    continuous: true,
+    lessons: true,
+    lessonMin: 7,
+    lessonMax: 10,
+    summative: {
+      'Oral Test Final': { list: ORAL_LISTA },
+      'Written Test Final': { list: ESCRITO_LISTA },
+    },
+    publish,
+  };
+}
+
+let mock, browser, page;
+let semNavegador = null;
+
+test.before(async () => {
+  mock = await startMock({ port: 0 });
+  try {
+    const { launch } = await import('../lib/browser.js');
+    ({ browser, page } = await launch({ headless: true, fresh: true }));
+  } catch (err) {
+    semNavegador = err.message; // CI sem Edge/Chrome: testes marcados como skipped
+  }
+});
+
+test.after(async () => {
+  try { if (browser) await browser.close(); } catch { /* já fechado */ }
+  if (mock) await mock.close();
+});
+
+function pularSeSemNavegador(t) {
+  if (semNavegador) t.skip(`navegador indisponível: ${semNavegador}`);
+}
+
+async function consultar() {
+  return (await fetch(mock.url + 'api/mock/consultar')).json();
+}
+
+async function resetar() {
+  await fetch(mock.url + 'api/mock/reset', { method: 'POST' });
+  await page.goto(mock.url, { waitUntil: 'domcontentloaded' }); // volta à tela de escola
+}
+
+async function executar(dryRun, cfg) {
+  process.env.DRY_RUN = dryRun ? 'true' : 'false';
+  const { createCnabox } = await import('../lib/cnabox.js');
+  const { newClassReport } = await import('../lib/panel.js');
+  const adapter = await createCnabox({ page, portalUrl: mock.url.replace(/\/$/, '') });
+  const classes = await adapter.scan();
+  const report = newClassReport('MAST1-0069', 'Houston');
+  await adapter.execute('MAST1-0069', cfg, report);
+  return { classes, report };
+}
+
+async function savedAte(quantidade) {
+  for (let i = 0; i < 40; i++) {
+    const data = await consultar();
+    if (Object.keys(data.saved).length >= quantidade) return data.saved;
+    await new Promise(r => setTimeout(r, 100));
+  }
+  throw new Error('mock não registrou todas as avaliações a tempo');
+}
+
+test('2B-2: DRY_RUN=true varre, preenche em simulação e NUNCA salva', async (t) => {
+  pularSeSemNavegador(t);
+  await resetar();
+  const { classes, report } = await executar(true, config(false));
+
+  // Blacklist filtrada em scan() sem abortar a listagem.
+  assert.deepEqual(classes.map(c => c.code), ['MAST1-0069']);
+  assert.ok(!classes.some(c => /A1-2-0240|MAST1-0372|MAST2-0381/.test(c.code)));
+
+  const saved = (await consultar()).saved;
+  assert.deepEqual(saved, {}, 'DRY_RUN=true não pode gravar nenhuma nota');
+
+  assert.ok(report.pending.some(p => /DRY_RUN=true/.test(p.reason) && /simulação/.test(p.reason)));
+  // Lições Web jamais aberta (nem mesmo no clone).
+  const abertas = await page.evaluate(() => window._mockAbertas || []);
+  assert.ok(!abertas.includes('avaliacao3'), 'accordion Lições Web foi aberto');
+});
+
+test('2B-2: DRY_RUN=false contra o mock preenche, valida tetos e publica só se pedido', async (t) => {
+  pularSeSemNavegador(t);
+  await resetar();
+  const { report } = await executar(false, config(true));
+
+  const saved = await savedAte(7);
+  const esperadas = [
+    'Continuous Performance - FINAL',
+    ...[5, 6, 7, 8].map(u => `Consolidation Activities - U${u}`),
+    ORAL, ESCRITO,
+  ];
+  for (const nome of esperadas) assert.ok(saved[nome], `avaliação não salva: ${nome}`);
+
+  // Formatação brasileira em TODAS as notas gravadas (sem ponto decimal).
+  for (const [av, payload] of Object.entries(saved)) {
+    for (const [aluno, v] of Object.entries(payload.alunos)) {
+      assert.match(v.nota, /^\d{1,2},\d{2}$/, `${av}/${aluno}: ${v.nota}`);
+    }
+  }
+
+  // Avaliação Contínua => 5,00; Lições => faixa 7,00–10,00.
+  assert.equal(saved['Continuous Performance - FINAL'].alunos['Aluno Teste 1'].nota, '5,00');
+  for (const u of [5, 6, 7, 8]) {
+    const v = Number(saved[`Consolidation Activities - U${u}`].alunos['Aluno Teste 1'].nota.replace(',', '.'));
+    assert.ok(v >= 7 && v <= 10, `lição U${u} fora da faixa: ${v}`);
+  }
+  // 1 avaliação contínua + 4 lições, 6 alunos cada = 30 campos.
+  assert.equal(report.autoFilled, 30);
+
+  // Provas: lista colada, teto dinâmico e toggle SIM/NÃO.
+  assert.equal(saved[ESCRITO].alunos['Aluno Teste 1'].nota, '15,50');
+  assert.equal(saved[ESCRITO].alunos['Aluno Teste 6'].feito, true);
+  assert.equal(saved[ESCRITO].publicar, true);
+  assert.equal(saved[ORAL].alunos['Aluno Teste 6'].nota, '0,00', 'nota 21,00 acima do teto 20');
+  assert.equal(saved[ORAL].alunos['Aluno Teste 6'].feito, false);
+  assert.equal(report.fromList, 11);
+
+  const pend = report.pending.find(p => p.evaluation === ORAL && p.student === 'Aluno Teste 6');
+  assert.ok(pend, 'aluno com nota acima do teto deve ir para o relatório');
+  assert.match(pend.reason, /teto 20/);
+
+  const abertas = await page.evaluate(() => window._mockAbertas || []);
+  assert.ok(!abertas.includes('avaliacao3'), 'accordion Lições Web foi aberto');
+});
