@@ -116,11 +116,11 @@ test('2B-2: DRY_RUN=true varre, preenche em simulação e NUNCA salva', async (t
   assert.deepEqual(saved, {}, 'DRY_RUN=true não pode gravar nenhuma nota');
 
   assert.ok(report.pending.some(p => /DRY_RUN=true/.test(p.reason) && /simulação/.test(p.reason)));
-  // O modal real usa div.row + input[name="Nota"]: 4 unidades x 6 alunos = 24 campos.
+  // O modal real usa div.row + input[name="Nota"]: 5 unidades (U5-U9) x 6 alunos = 30 campos.
   const simulados = report.pending
     .filter(p => /DRY_RUN=true/.test(p.reason))
     .reduce((soma, p) => soma + Number(/(\d+) campo\(s\)/.exec(p.reason)?.[1] ?? 0), 0);
-  assert.equal(simulados, 24, 'DRY_RUN deve preencher 24 campos em simulação');
+  assert.equal(simulados, 30, 'DRY_RUN deve preencher 30 campos em simulação');
   // Lições Web jamais aberta (nem mesmo no clone).
   const abertas = await page.evaluate(() => window._mockAbertas || []);
   assert.ok(!abertas.includes('avaliacao3'), 'accordion Lições Web foi aberto');
@@ -131,9 +131,9 @@ test('2B-2: DRY_RUN=false contra o mock preenche, valida tetos e publica só se 
   await resetar();
   const { report } = await executar(false, config(true));
 
-  const saved = await savedAte(6);
+  const saved = await savedAte(7);
   const esperadas = [
-    ...[5, 6, 7, 8].map(u => `Consolidation Activities - U${u}`),
+    ...[5, 6, 7, 8, 9].map(u => `Consolidation Activities - U${u}`),
     ORAL, ESCRITO,
   ];
   for (const nome of esperadas) assert.ok(saved[nome], `avaliação não salva: ${nome}`);
@@ -150,8 +150,13 @@ test('2B-2: DRY_RUN=false contra o mock preenche, valida tetos e publica só se 
     const v = Number(saved[`Consolidation Activities - U${u}`].alunos['Aluno Teste 1'].nota.replace(',', '.'));
     assert.ok(v >= 7 && v <= 10, `lição U${u} fora da faixa: ${v}`);
   }
-  // 4 lições (U5-U8), 6 alunos cada = 24 campos (contínua já Realizado).
-  assert.equal(report.autoFilled, 24);
+  // U9 tem teto dinâmico 5: a faixa 7-10 é limitada ao teto, nunca estoura.
+  for (const aluno of Object.keys(saved['Consolidation Activities - U9'].alunos)) {
+    const v = Number(saved['Consolidation Activities - U9'].alunos[aluno].nota.replace(',', '.'));
+    assert.ok(v >= 0 && v <= 5, `lição U9 (teto 5) estourada: ${aluno} ${v}`);
+  }
+  // 5 lições (U5-U9), 6 alunos cada = 30 campos (contínua já Realizado).
+  assert.equal(report.autoFilled, 30);
 
   // Provas: lista colada, teto dinâmico e toggle SIM/NÃO.
   assert.equal(saved[ESCRITO].alunos['Aluno Teste 1'].nota, '15,50');
@@ -167,4 +172,44 @@ test('2B-2: DRY_RUN=false contra o mock preenche, valida tetos e publica só se 
 
   const abertas = await page.evaluate(() => window._mockAbertas || []);
   assert.ok(!abertas.includes('avaliacao3'), 'accordion Lições Web foi aberto');
+});
+
+test('2B-3: salvamento não confirmado (badge continua Pendente) aborta o lote', async (t) => {
+  pularSeSemNavegador(t);
+  await resetar();
+  process.env.DRY_RUN = 'false';
+  const { createCnabox } = await import('../lib/cnabox.js');
+  const { newClassReport } = await import('../lib/panel.js');
+  const adapter = await createCnabox({ page, portalUrl: mock.url.replace(/\/$/, '') });
+  await adapter.scan();
+  // Depois do scan (a troca de escola recarrega o documento e zeraria a flag).
+  await page.evaluate(() => { window._mockModoFalha = true; });
+  const cfgManual = {
+    ...config(false),
+    summative: { 'Oral Test Final': 'manual', 'Written Test Final': 'manual' },
+  };
+  await assert.rejects(
+    () => adapter.execute('MAST1-0069', cfgManual, newClassReport('MAST1-0069', 'Houston')),
+    /Salvamento não confirmado/,
+    'lote deve abortar na primeira avaliação sem confirmação',
+  );
+  await page.evaluate(() => { window._mockModoFalha = false; });
+});
+
+test('2B-3: login recusado (senha inválida) aborta o scan sem expor credenciais', async (t) => {
+  pularSeSemNavegador(t);
+  process.env.DRY_RUN = 'true';
+  const { createCnabox } = await import('../lib/cnabox.js');
+  const adapter = await createCnabox({
+    page,
+    portalUrl: mock.url.replace(/\/$/, ''),
+    creds: { user: 'professor@teste.local', pass: 'senha-recusada' },
+  });
+  await page.goto(mock.url + 'Account/Login', { waitUntil: 'domcontentloaded' });
+  await assert.rejects(adapter.scan(), (e) => {
+    assert.match(e.message, /Login automático não concluiu/);
+    assert.match(e.message, /senha inválidos/i);
+    assert.ok(!e.message.includes('senha-recusada'), 'a senha não pode aparecer na mensagem');
+    return true;
+  });
 });

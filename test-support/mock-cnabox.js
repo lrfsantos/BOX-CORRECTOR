@@ -115,7 +115,9 @@ function detalhesView(t) {
       ${painel(4, 'Lições de Consolidação',
     [1, 2, 3, 4].map(u => avaliacaoRow(`Consolidation Activities - U${u}`, '1,25', 'Realizado')).join('') +
     [5, 6, 7, 8].map(u => avaliacaoRow(`Consolidation Activities - U${u}`, '1,25', 'Pendente',
-      lancar(`Consolidation Activities - U${u}`, '10'))).join(''))}
+      lancar(`Consolidation Activities - U${u}`, '10'))).join('') +
+    avaliacaoRow('Consolidation Activities - U9', '0,50', 'Pendente',
+      lancar('Consolidation Activities - U9', '5')))}
       ${painel(3, 'Lições Web',
     [1, 2].map(u => avaliacaoRow(`Web Lesson - U${u}`, '1,25', 'Realizado',
       '<input type="checkbox" name="temWebLesson" checked disabled> Sincronizado')).join(''))}
@@ -229,12 +231,16 @@ function shell(views) {
           method: 'POST', headers: { 'Content-Type': 'application/json' },
           body: JSON.stringify(payload)
         });
-        document.querySelectorAll('button.lancar-btn[data-eval]').forEach(function (b) {
-          if (b.getAttribute('data-eval') !== payload.eval) return;
-          var badge = b.closest('tr').querySelector('.label');
-          if (badge) { badge.textContent = 'Realizado'; badge.className = 'label badge badge-info'; }
-          b.remove();
-        });
+        // Lentidão real do portal: o badge só muda 600ms depois do Salvar.
+        setTimeout(function () {
+          if (window._mockModoFalha) return; // simula salvamento NÃO confirmado
+          document.querySelectorAll('button.lancar-btn[data-eval]').forEach(function (b) {
+            if (b.getAttribute('data-eval') !== payload.eval) return;
+            var badge = b.closest('tr').querySelector('.label');
+            if (badge) { badge.textContent = 'Realizado'; badge.className = 'label badge badge-info'; }
+            b.remove();
+          });
+        }, 600);
         modal.style.display = 'none'; atual = null;
       }
     });
@@ -265,6 +271,14 @@ function accountLoginView() {
     document.getElementById('login-form').addEventListener('submit', function (e) {
       e.preventDefault();
       if (!document.getElementById('Email').value || !document.getElementById('Password').value) return;
+      // Senha recusada (simula reset de 22h com .env desatualizado).
+      if (document.getElementById('Password').value === 'senha-recusada') {
+        var box = document.querySelector('.validation-summary-valid');
+        box.className = 'validation-summary-errors erroLogin';
+        box.querySelector('li').style.display = '';
+        box.querySelector('li').textContent = 'Usuário ou senha inválidos';
+        return;
+      }
       location.href = '/?logado=1#/Turma';
     });
   })();
