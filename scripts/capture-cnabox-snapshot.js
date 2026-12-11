@@ -1,13 +1,18 @@
 // ============================================================
-// Capturador ÚNICO de snapshot do CNA Box — PREPARADO, NÃO EXECUTAR.
-// Só roda com SNAPSHOT_AUTHORIZADO=1 e autorização explícita do professor
-// numa única sessão limpa, somente leitura (sem Salvar/Publicar).
-// Salva HTML/DOM sanitizado em tmp/cnabox-snapshot/<timestamp>/.
-// Nomes reais são anonimizados (ALUNO 01 ... ALUNO 15) e e-mails,
-// CPFs, tokens e credenciais são removidos antes de gravar.
+// Capturador ÚNICO de snapshot do CNA Box — MODO PASSIVO.
+// Preparado, NÃO executar sem autorização do professor em horário comercial.
+//
+// Fluxo: o script abre a página de login e NÃO toca em nada. O professor
+// faz login, escolhe a unidade, fecha o popup "DETALHES DA VERSÃO" e navega
+// manualmente até a grade de turmas (#/Turma). Só então digita "capturar"
+// no terminal (ou pressiona Enter). A leitura é rápida: grade + no máximo
+// 1 modal por tipo de turma (Adulto/Teen), sempre Cancelar/Fechar.
+// Nomes reais -> ALUNO 01..15; e-mails, CPFs, tokens e credenciais removidos.
 // ============================================================
 import fs from 'node:fs';
 import path from 'node:path';
+import readline from 'node:readline/promises';
+import { stdin as input, stdout as output } from 'node:process';
 import CFG from '../lib/config.js';
 import { launch } from '../lib/browser.js';
 import { sanitizeLog } from '../lib/security.js';
@@ -24,7 +29,6 @@ fs.mkdirSync(destino, { recursive: true });
 const anonimizar = (html) => {
   let out = sanitizeLog(html);
   let n = 0;
-  // Rótulos de alunos no modal (div.row) viram ALUNO NN.
   out = out.replace(/(<div class="row">)[\s\S]*?(?=<\/div>)/g, () => {
     n += 1;
     return `${1}ALUNO ${String(n).padStart(2, '0')}`;
@@ -37,19 +41,62 @@ const anonimizar = (html) => {
 const { browser, page } = await launch({ headless: false, fresh: true });
 try {
   await page.goto('https://www.cnabox.com.br/', { waitUntil: 'domcontentloaded' });
-  console.log('Faça login manual na janela aberta; a captura começa após a grade de turmas.');
-  await page.waitForSelector('#GridIndexTurmas tbody tr', { timeout: 10 * 60 * 1000 });
-  fs.writeFileSync(path.join(destino, 'turmas.html'),
-    anonimizar(await page.content()));
-  const links = await page.$$eval('#GridIndexTurmas tbody tr a[href*="Turma/Details"]',
-    as => as.map(a => a.getAttribute('href')));
-  for (let i = 0; i < links.length; i++) {
-    await page.goto('https://www.cnabox.com.br/' + links[i].replace(/^\//, ''),
-      { waitUntil: 'domcontentloaded' });
-    await page.waitForTimeout(500);
-    fs.writeFileSync(path.join(destino, `turma-${i + 1}.html`), anonimizar(await page.content()));
+  console.log('Janela aberta. Faça login, escolha a unidade, feche o popup de versão');
+  console.log('e navegue manualmente até a grade de turmas. Depois digite "capturar".');
+  const rl = readline.createInterface({ input, output });
+  const resposta = (await rl.question('> ')).trim().toLowerCase();
+  rl.close();
+  if (resposta !== 'capturar') {
+    console.log('Captura cancelada pelo operador.');
+  } else {
+    // 1) Modal já preparado pelo professor: ler ANTES de qualquer navegação.
+    const modalAberto = page.locator('#modal-avaliacao:visible, #modal-publicar:visible, .modal.in:visible:has-text("NOTAS DAS AVALIAÇÕES")').first();
+    if (await modalAberto.count()) {
+      fs.writeFileSync(path.join(destino, 'modal-preparado.html'),
+        anonimizar(await modalAberto.evaluate(el => el.outerHTML)));
+      console.log('Modal já aberto capturado.');
+    }
+    fs.writeFileSync(path.join(destino, 'pagina-atual.html'), anonimizar(await page.content()));
+    const temGrade = await page.locator('#GridIndexTurmas tbody tr').count();
+    if (!temGrade) {
+      console.log('Grade não encontrada: capturei a página atual; nada mais foi navegado.');
+    } else {
+      const links = await page.$$eval('#GridIndexTurmas tbody tr a[href*="Turma/Details"]',
+        as => as.map(a => ({ href: a.getAttribute('href'), texto: (a.closest('tr')?.innerText || '') })));
+      const desejados = String(process.env.CAPTURAR_CODES || '')
+        .split(',').map(s => s.trim()).filter(Boolean);
+      const alvos = (desejados.length
+        ? links.filter(l => desejados.some(c => l.texto.toUpperCase().includes(c.toUpperCase())))
+        : links.filter(l => !/conecta/i.test(l.texto)).slice(0, 2)).slice(0, 2);
+      for (let i = 0; i < alvos.length; i++) {
+        const alvo = alvos[i];
+        if (/conecta/i.test(alvo.texto)) continue; // trava absoluta CONECTA
+        if (await modalAberto.count()) {
+          const fechar = modalAberto.locator('button:has-text("Cancelar"), button:has-text("Fechar")').first();
+          if (await fechar.count()) await fechar.evaluate(el => el.click());
+          await page.waitForTimeout(200);
+        }
+        await page.goto('https://www.cnabox.com.br/' + alvo.href.replace(/^\//, ''),
+          { waitUntil: 'domcontentloaded' });
+        await page.waitForTimeout(400);
+        fs.writeFileSync(path.join(destino, `turma-${i + 1}.html`), anonimizar(await page.content()));
+        const acao = page.locator('#accordion-avaliacao button.lancar-btn[data-eval], #accordion-avaliacao a[href="#modal-publicar"]').first();
+        if (await acao.count()) {
+          await acao.evaluate(el => el.click());
+          await page.waitForTimeout(500);
+          const modal = page.locator('#modal-avaliacao:visible, #modal-publicar:visible, .modal:visible').first();
+          if (await modal.count()) {
+            fs.writeFileSync(path.join(destino, `modal-${i + 1}.html`),
+              anonimizar(await modal.evaluate(el => el.outerHTML)));
+          }
+          const fechar = page.locator('#modal-avaliacao button:has-text("Cancelar"), #modal-publicar button:has-text("Fechar"), .modal:visible button:has-text("Fechar")').first();
+          if (await fechar.count()) await fechar.evaluate(el => el.click());
+          await page.waitForTimeout(300);
+        }
+      }
+      console.log(`Snapshots sanitizados em ${destino} (${alvos.length} turma(s)).`);
+    }
   }
-  console.log(`Snapshots sanitizados em ${destino} (${links.length} turmas).`);
 } finally {
   await browser.close();
 }
