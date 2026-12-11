@@ -84,6 +84,21 @@ async function savedAte(quantidade) {
   throw new Error('mock não registrou todas as avaliações a tempo');
 }
 
+test('2B-3: login automático via creds loga no mock /Account/Login e varre', async (t) => {
+  pularSeSemNavegador(t);
+  process.env.DRY_RUN = 'true';
+  const { createCnabox } = await import('../lib/cnabox.js');
+  const adapter = await createCnabox({
+    page,
+    portalUrl: mock.url.replace(/\/$/, ''),
+    creds: { user: 'professor@teste.local', pass: 's3nh4-de-teste' },
+  });
+  await page.goto(mock.url + 'Account/Login', { waitUntil: 'domcontentloaded' });
+  const classes = await adapter.scan();
+  assert.ok(!page.url().includes('Account/Login'), 'deve sair da tela de login');
+  assert.deepEqual(classes.map(c => c.code), ['MAST1-0069']);
+});
+
 test('2B-2: DRY_RUN=true varre, preenche em simulação e NUNCA salva', async (t) => {
   pularSeSemNavegador(t);
   await resetar();

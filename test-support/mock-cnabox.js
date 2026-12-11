@@ -243,6 +243,34 @@ function shell(views) {
   </script></body></html>`;
 }
 
+// Mesma anatomia do /Account/Login real (dump do portal de 10/12/2026).
+function accountLoginView() {
+  return `<!DOCTYPE html><html lang="pt-BR"><head><meta charset="UTF-8">
+  <title>CNA Box (mock)</title>${css()}</head><body class="animated fadeInDown desktop-detected">
+  <div id="main" role="main"><div id="content" class="container"><div class="row">
+  <form action="/Account/Login" method="post" id="login-form" class="smart-form client-form" autocomplete="off" novalidate="novalidate">
+    <div class="well no-padding">
+      <div class="validation-summary-valid erroLogin" data-valmsg-summary="true"><ul><li style="display:none"></li></ul></div>
+      <fieldset>
+        <section><label class="label"><em>E-mail</em></label>
+          <label class="input"><input id="Email" name="Email" required="True" type="email" value=""></label></section>
+        <section><label class="label">Senha</label>
+          <label class="input"><input id="Password" name="Password" required="True" type="password" value=""></label></section>
+      </fieldset>
+      <footer><button type="submit" class="btn btn-primary" id="btnLogar">ENTRAR</button></footer>
+    </div>
+  </form></div></div></div>
+  <script>
+  (function () {
+    document.getElementById('login-form').addEventListener('submit', function (e) {
+      e.preventDefault();
+      if (!document.getElementById('Email').value || !document.getElementById('Password').value) return;
+      location.href = '/?logado=1#/Turma';
+    });
+  })();
+  </script></body></html>`;
+}
+
 // Cada instância tem seu próprio memorial de notas (isolamento entre testes).
 export function createMockServer() {
   const savedGrades = new Map();
@@ -274,6 +302,10 @@ export function createMockServer() {
       return;
     }
     if (url.pathname === '/api/mock/consultar') return json({ ok: true, saved: Object.fromEntries(savedGrades) });
+    if (url.pathname === '/Account/Login') {
+      res.writeHead(200, { 'Content-Type': 'text/html; charset=utf-8', 'Cache-Control': 'no-store' });
+      return res.end(accountLoginView());
+    }
     if (url.pathname === '/api/mock/reset' && req.method === 'POST') {
       savedGrades.clear();
       return json({ ok: true });
