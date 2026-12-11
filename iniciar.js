@@ -7,11 +7,25 @@
 // para login manual + painel) e garante encerramento limpo.
 // Adapter real do portal: lib/cnabox.js (Rodada 2B).
 // ============================================================
+import fs from 'node:fs';
+import path from 'node:path';
 import CFG from './lib/config.js';
 import { createPanel } from './lib/panel.js';
 import { createCnabox } from './lib/cnabox.js';
 import { launch } from './lib/browser.js';
 import { newSessionFile, saveState, cleanup } from './lib/session.js';
+
+// Credenciais lidas em memória; NUNCA são exibidas nem gravadas em log.
+function lerCredenciais() {
+  const arquivo = path.join(CFG.ROOT, '.env');
+  if (!fs.existsSync(arquivo)) return {};
+  const env = {};
+  for (const linha of fs.readFileSync(arquivo, 'utf8').split(/\r?\n/)) {
+    const m = /^\s*([A-Z_][A-Z0-9_]*)\s*=\s*(.*)\s*$/.exec(linha);
+    if (m) env[m[1]] = m[2].replace(/^["']|["']$/g, '');
+  }
+  return { user: env.CNABOX_USER || '', pass: env.CNABOX_PASS || '' };
+}
 
 let encerrando = false;
 
@@ -32,7 +46,7 @@ async function main() {
   await page.goto(CFG.PORTAL_URL, { waitUntil: 'domcontentloaded' });
 
   // Adapter real do portal (DRY_RUN=true: só varre e relata, nunca salva).
-  const adapter = await createCnabox({ page });
+  const adapter = await createCnabox({ page, creds: lerCredenciais() });
   const panel = await createPanel({ adapter });
   console.log('Painel Local: ' + panel.url);
   console.log('(URL com token de execução — não compartilhe.)');
