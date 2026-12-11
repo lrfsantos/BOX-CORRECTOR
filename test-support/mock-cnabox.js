@@ -15,10 +15,12 @@ const DEFAULT_PORT = 1337;
 const ESCOLA = { id: 326, nome: 'CNA Mococa' };
 
 const TURMAS = [
-  { code: 'MAST1-0069', name: 'Houston', id: 716166, estagioId: 66, status: 'Em andamento', alunos: 6 },
-  { code: 'A1-2-0240', name: 'Turma Bloqueada A', id: 999991, estagioId: 1, status: 'Ativo', alunos: 4 },
-  { code: 'MAST1-0372', name: 'Turma Bloqueada B', id: 999992, estagioId: 2, status: 'Ativo', alunos: 3 },
-  { code: 'MAST2-0381', name: 'Turma Bloqueada C', id: 999993, estagioId: 3, status: 'Ativo', alunos: 5 },
+  { code: 'MAST1-0069', name: 'Houston', id: 716166, estagioId: 66, status: 'Em andamento', alunos: 6, sala: 'Sala 6' },
+  { code: 'TEEN_UP5-0002', name: 'Teens Up 5', id: 716167, estagioId: 67, status: 'Em andamento', alunos: 6, sala: 'Sala 02V', novas: true },
+  { code: 'A1-2-0240', name: 'Turma Bloqueada A', id: 999991, estagioId: 1, status: 'Ativo', alunos: 4, sala: 'Sala 6' },
+  { code: 'MAST1-0372', name: 'Turma Bloqueada B', id: 999992, estagioId: 2, status: 'Ativo', alunos: 3, sala: 'Sala 6' },
+  { code: 'MAST2-0381', name: 'Turma Bloqueada C', id: 999993, estagioId: 3, status: 'Ativo', alunos: 5, sala: 'Sala 6' },
+  { code: 'CONECTA-0999', name: 'Turma Online', id: 999994, estagioId: 4, status: 'Ativo', alunos: 2, sala: 'CONECTA 01' },
 ];
 
 const ALUNOS = [
@@ -94,7 +96,7 @@ function turmasView() {
     <th>Turma</th><th>Estágio/Módulo</th><th>Professor</th><th>Sala</th><th>Alunos</th><th>Situação</th>
   </tr></thead><tbody>
   ${TURMAS.map(t => `<tr><td>${t.code}</td><td>${t.status}</td><td>Professor Teste</td>` +
-    `<td>Sala 6</td><td>${t.alunos}</td><td><a href="#/Turma/Details/${t.id}">🔍</a></td></tr>`).join('')}
+    `<td>${t.sala}</td><td>${t.alunos}</td><td><a href="#/Turma/Details/${t.id}">🔍</a></td></tr>`).join('')}
   </tbody></table></div></div>`;
 }
 
@@ -106,12 +108,19 @@ function detalhesView(t) {
       <th>Descrição</th><th>Peso</th><th>Situação</th><th>Ações</th></tr></thead><tbody>${linhas}</tbody>
     </table></div></div>`;
 
+  // Livros novos (TEEN_UP5 etc.): atividades contínuas com tetos próprios.
+  const continuaLinhas = t.novas
+    ? avaliacaoRow('Written Production - U1', '1,0', 'Pendente', lancar('Written Production - U1', '10')) +
+      avaliacaoRow('Oral Production - U1', '1,5', 'Pendente', lancar('Oral Production - U1', '15')) +
+      avaliacaoRow('Project - U1', '1,0', 'Pendente', lancar('Project - U1', '10'))
+    : avaliacaoRow('Continuous Performance - MID', '5,0', 'Realizado',
+      '<button class="publicar-btn" data-eval="Continuous Performance - MID">Publicar</button>') +
+      avaliacaoRow('Continuous Performance - FINAL', '5,0', 'Realizado');
+
   return `${navbar()}<div style="padding:1.5rem;">
     <h1 class="page-title">${t.code} &mdash; ${t.name}</h1>
     <div id="accordion-avaliacao">
-      ${painel(5, 'Avaliação Contínua',
-    avaliacaoRow('Continuous Performance - MID', '5,0', 'Realizado') +
-    avaliacaoRow('Continuous Performance - FINAL', '5,0', 'Realizado'))}
+      ${painel(5, 'Avaliação Contínua', continuaLinhas)}
       ${painel(4, 'Lições de Consolidação',
     [1, 2, 3, 4].map(u => avaliacaoRow(`Consolidation Activities - U${u}`, '1,25', 'Realizado')).join('') +
     [5, 6, 7, 8].map(u => avaliacaoRow(`Consolidation Activities - U${u}`, '1,25', 'Pendente',
@@ -159,6 +168,18 @@ function shell(views) {
       <button id="modal-salvar" class="lancar-btn">Salvar</button></div>
     </div>
   </div>
+  <div id="modal-publicar-alunos" class="modal">
+    <div class="modal-box">
+      <h2>PUBLICAR AVALIAÇÃO</h2>
+      <div id="pub-eval-label"></div>
+      <table id="pub-alunos"><tbody>
+        ${ALUNOS.map((nome, i) => `<tr><td>${nome}</td><td>${i % 3 === 0 ? '0,00' : '8,50'}</td>
+          <td><input type="checkbox" class="pub-check" checked></td></tr>`).join('')}
+      </tbody></table>
+      <div style="margin-top:1rem;"><button id="pub-fechar">Fechar</button>
+      <button id="pub-confirmar" class="lancar-btn">Publicar Selecionado(s)</button></div>
+    </div>
+  </div>
   <script>
   (function () {
     var VIEWS = ${JSON.stringify(views)};
@@ -182,6 +203,36 @@ function shell(views) {
       if (el && el.closest('#btnTrocaEscola')) {
         // Troca a query para forçar navegação documental (o adapter espera isso).
         location.href = '/?r=' + Date.now() + '#/Dashboard';
+        return;
+      }
+      var pub = el && el.closest('button.publicar-btn');
+      if (pub) {
+        document.getElementById('pub-eval-label').textContent = pub.getAttribute('data-eval');
+        document.getElementById('modal-publicar-alunos').style.display = 'flex';
+        return;
+      }
+      if (t && t.id === 'pub-fechar') {
+        document.getElementById('modal-publicar-alunos').style.display = 'none'; return;
+      }
+      if (t && t.id === 'pub-confirmar') {
+        var pubPayload = {
+          eval: document.getElementById('pub-eval-label').textContent,
+          alunos: {}
+        };
+        document.querySelectorAll('#pub-alunos tr').forEach(function (tr) {
+          var cb = tr.querySelector('input.pub-check');
+          if (!cb) return;
+          pubPayload.alunos[tr.querySelector('td').textContent] = {
+            publicado: cb.checked,
+            nota: tr.querySelectorAll('td')[1].textContent
+          };
+        });
+        window._ultimaPublicacao = pubPayload;
+        fetch('/api/mock/publicar', {
+          method: 'POST', headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify(pubPayload)
+        });
+        document.getElementById('modal-publicar-alunos').style.display = 'none';
         return;
       }
       var acc = el && el.closest('a.accordion-toggle');
@@ -288,6 +339,7 @@ function accountLoginView() {
 // Cada instância tem seu próprio memorial de notas (isolamento entre testes).
 export function createMockServer() {
   const savedGrades = new Map();
+  const publicados = new Map();
   const views = {
     '#/login': loginView(),
     '#/Dashboard': dashboardView(),
@@ -316,6 +368,19 @@ export function createMockServer() {
       return;
     }
     if (url.pathname === '/api/mock/consultar') return json({ ok: true, saved: Object.fromEntries(savedGrades) });
+    if (url.pathname === '/api/mock/publicar-consultar') return json({ ok: true, publicado: publicados });
+    if (url.pathname === '/api/mock/publicar' && req.method === 'POST') {
+      let body = '';
+      req.on('data', c => { body += c; });
+      req.on('end', () => {
+        try {
+          const payload = JSON.parse(body);
+          publicados.set(payload.eval, payload);
+          json({ ok: true });
+        } catch { json({ ok: false, error: 'JSON inválido' }, 400); }
+      });
+      return;
+    }
     if (url.pathname === '/Account/Login') {
       res.writeHead(200, { 'Content-Type': 'text/html; charset=utf-8', 'Cache-Control': 'no-store' });
       return res.end(accountLoginView());

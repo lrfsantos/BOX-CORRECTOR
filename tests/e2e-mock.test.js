@@ -96,7 +96,7 @@ test('2B-3: login automático via creds loga no mock /Account/Login e varre', as
   await page.goto(mock.url + 'Account/Login', { waitUntil: 'domcontentloaded' });
   const classes = await adapter.scan();
   assert.ok(!page.url().includes('Account/Login'), 'deve sair da tela de login');
-  assert.deepEqual(classes.map(c => c.code), ['MAST1-0069']);
+  assert.deepEqual(classes.map(c => c.code), ['MAST1-0069', 'TEEN_UP5-0002']);
 });
 
 test('2B-2: DRY_RUN=true varre, preenche em simulação e NUNCA salva', async (t) => {
@@ -108,8 +108,8 @@ test('2B-2: DRY_RUN=true varre, preenche em simulação e NUNCA salva', async (t
   };
   const { classes, report } = await executar(true, cfgManual);
 
-  // Blacklist filtrada em scan() sem abortar a listagem.
-  assert.deepEqual(classes.map(c => c.code), ['MAST1-0069']);
+  // Blacklist filtrada em scan() sem abortar a listagem (CONECTA também).
+  assert.deepEqual(classes.map(c => c.code), ['MAST1-0069', 'TEEN_UP5-0002']);
   assert.ok(!classes.some(c => /A1-2-0240|MAST1-0372|MAST2-0381/.test(c.code)));
 
   const saved = (await consultar()).saved;
@@ -212,4 +212,48 @@ test('2B-3: login recusado (senha inválida) aborta o scan sem expor credenciais
     assert.ok(!e.message.includes('senha-recusada'), 'a senha não pode aparecer na mensagem');
     return true;
   });
+});
+
+test('2B-3: livros novos (TEEN_UP5) — Written/Oral Production e Project com faixas próprias', async (t) => {
+  pularSeSemNavegador(t);
+  await resetar();
+  process.env.DRY_RUN = 'false';
+  const { createCnabox } = await import('../lib/cnabox.js');
+  const { newClassReport } = await import('../lib/panel.js');
+  const adapter = await createCnabox({ page, portalUrl: mock.url.replace(/\/$/, '') });
+  const classes = await adapter.scan();
+  assert.ok(classes.some(c => c.code === 'TEEN_UP5-0002'), 'Sala 02V (presencial virtual) deve ser permitida');
+  assert.ok(!classes.some(c => /CONECTA/i.test(c.code)), 'turma CONECTA deve ser bloqueada silenciosamente');
+  const report = newClassReport('TEEN_UP5-0002', 'Teens Up 5');
+  await adapter.execute('TEEN_UP5-0002',
+    { continuous: true, lessons: false, summative: {}, publish: false }, report);
+  const data = await savedAte(3);
+  const faixas = {
+    'Written Production - U1': [7, 10],
+    'Oral Production - U1': [10, 15],
+    'Project - U1': [7, 10],
+  };
+  for (const [av, [lo, hi]] of Object.entries(faixas)) {
+    assert.ok(data[av], `avaliação não salva: ${av}`);
+    for (const [aluno, v] of Object.entries(data[av].alunos)) {
+      const n = Number(v.nota.replace(',', '.'));
+      assert.ok(n >= lo && n <= hi, `${av}/${aluno} fora da faixa ${lo}-${hi}: ${n}`);
+    }
+  }
+  assert.equal(report.autoFilled, 18); // 3 avaliações x 6 alunos
+});
+
+test('2B-3: Publicar em DRY_RUN=true só simula a contagem e fecha em Fechar', async (t) => {
+  pularSeSemNavegador(t);
+  await resetar();
+  const cfgPub = {
+    ...config(true),
+    summative: { 'Oral Test Final': 'manual', 'Written Test Final': 'manual' },
+  };
+  const { report } = await executar(true, cfgPub);
+  const pend = report.pending.find(p => /Publicar simulado/.test(p.reason));
+  assert.ok(pend, 'Publicar simulado deve registrar no relatório');
+  assert.match(pend.reason, /4 marcado\(s\), 2 desmarcado\(s\) por nota 0,00/);
+  const pub = (await (await fetch(mock.url + 'api/mock/publicar-consultar')).json()).publicado;
+  assert.deepEqual(pub, {}, 'DRY_RUN=true não pode publicar nada');
 });
