@@ -53,6 +53,22 @@ test('normalizeName remove acentos, espaços extras e caixa', () => {
   assert.equal(normalizeName('  João   DA SILVA  '), 'joao da silva');
 });
 
+test('normalizeName remove pontuação (formato SOBRENOME, Nome do portal)', () => {
+  assert.equal(normalizeName('GIGLIO, ALICE GUEDES'), 'giglio alice guedes');
+  assert.equal(normalizeName('Maria Júlia de Castro Dias.'), 'maria julia de castro dias');
+});
+
+test('matcher: "Sobrenome, Nome" do portal casa com lista colada "Nome ... Sobrenome"', () => {
+  const alunos = [
+    { name: 'GIGLIO, ALICE GUEDES' },
+    { name: 'COSTA, MARIANA SOUZA DA' },
+  ];
+  const r1 = findStudentGrade('Alice Guedes Giglio', alunos);
+  assert.equal(r1.status, 'MATCH');
+  const r2 = findStudentGrade('Mariana Souza da Costa', alunos);
+  assert.equal(r2.status, 'MATCH');
+});
+
 test('matcher: MATCH exato mesmo com acentos/caixa diferentes', () => {
   const alunos = [{ name: 'João da Silva' }, { name: 'Maria Souza' }];
   const r = findStudentGrade('joao   DA  silva', alunos);
