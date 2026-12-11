@@ -14,7 +14,7 @@ const HOST = '127.0.0.1';
 const DEFAULT_PORT = 1337;
 const ESCOLA = { id: 326, nome: 'CNA Mococa' };
 
-const TURMAS = [
+const TURMAS_PADRAO = [
   { code: 'MAST1-0069', name: 'Houston', id: 716166, estagioId: 66, status: 'Em andamento', alunos: 6, sala: 'Sala 6' },
   { code: 'TEEN_UP5-0002', name: 'Teens Up 5', id: 716167, estagioId: 67, status: 'Em andamento', alunos: 6, sala: 'Sala 02V', novas: true },
   { code: 'A1-2-0240', name: 'Turma Bloqueada A', id: 999991, estagioId: 1, status: 'Ativo', alunos: 4, sala: 'Sala 6' },
@@ -23,10 +23,14 @@ const TURMAS = [
   { code: 'CONECTA-0999', name: 'Turma Online', id: 999994, estagioId: 4, status: 'Ativo', alunos: 2, sala: 'CONECTA 01' },
 ];
 
-const ALUNOS = [
+const ALUNOS_PADRAO = [
   'Aluno Teste 1', 'Aluno Teste 2', 'Aluno Teste 3',
   'Aluno Teste 4', 'Aluno Teste 5', 'Aluno Teste 6',
 ];
+// O emulador local pode trocar o elenco por turma (15 alunos, dois Felipe,
+// duas Maria etc.). Cada servidor recebe seus próprios dados ao ser criado.
+let ALUNOS = ALUNOS_PADRAO;
+let TURMAS = TURMAS_PADRAO;
 
 function css() {
   return `<style>
@@ -364,7 +368,9 @@ function accountLoginView() {
 }
 
 // Cada instância tem seu próprio memorial de notas (isolamento entre testes).
-export function createMockServer() {
+export function createMockServer(opts = {}) {
+  ALUNOS = opts.alunos || ALUNOS_PADRAO;
+  TURMAS = opts.turmas || TURMAS_PADRAO;
   const savedGrades = new Map();
   const publicados = new Map();
   const views = {
@@ -421,9 +427,9 @@ export function createMockServer() {
   });
 }
 
-export function startMock({ port = 0 } = {}) {
+export function startMock({ port = 0, ...opts } = {}) {
   return new Promise((resolve, reject) => {
-    const server = createMockServer();
+    const server = createMockServer(opts);
     server.once('error', reject);
     server.listen(port, HOST, () => resolve({
       url: `http://${HOST}:${server.address().port}/`,

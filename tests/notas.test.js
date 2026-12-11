@@ -162,6 +162,14 @@ test('gerador devolve nota formatada dentro da faixa 7,00-10,00', () => {
 });
 
 // --- Store isolado por turma ---------------------------------------------
+test('gerador: notas humanizadas de 0,5 em 0,5 (nunca 9,18)', () => {
+  for (let i = 0; i < 80; i++) {
+    const nota = Number(randomLessonGrade().replace(',', '.'));
+    assert.equal(nota * 2, Math.round(nota * 2), `nota ${nota} não é múltipla de 0,5`);
+    assert.ok(nota >= 7 && nota <= 10);
+  }
+});
+
 test('createClassStore: dados de uma turma nunca vazam para outra', () => {
   const store = createClassStore();
   store.setList('MAST1-0069', 'Teste Escrito Midterm', [{ name: 'Ana', grade: 8 }]);

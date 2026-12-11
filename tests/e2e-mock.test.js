@@ -258,6 +258,22 @@ test('2B-3: Publicar em DRY_RUN=true só simula a contagem e fecha em Fechar', a
   assert.deepEqual(pub, {}, 'DRY_RUN=true não pode publicar nada');
 });
 
+test('2B-6: nenhuma nota >0 => Cancelar, nunca Salvar (Pendente preservado)', async (t) => {
+  pularSeSemNavegador(t);
+  await resetar();
+  process.env.DRY_RUN = 'false';
+  const { createCnabox } = await import('../lib/cnabox.js');
+  const { newClassReport } = await import('../lib/panel.js');
+  const adapter = await createCnabox({ page, portalUrl: mock.url.replace(/\/$/, '') });
+  await adapter.scan();
+  const cfg = { continuous: false, lessons: true, lessonMin: 0, lessonMax: 0, summative: {}, publish: false };
+  const report = newClassReport('MAST1-0069', 'Houston');
+  await adapter.execute('MAST1-0069', cfg, report);
+  assert.deepEqual((await consultar()).saved, {}, 'salvar com notas 0,00 é proibido');
+  const bloqueio = report.pending.filter(p => /nenhuma nota > 0/.test(p.reason));
+  assert.ok(bloqueio.length >= 1, 'deve registrar o bloqueio no relatório');
+});
+
 test('2B-5: avaliação com todas as notas já preenchidas é cancelada (nada salvo)', async (t) => {
   pularSeSemNavegador(t);
   await resetar();
