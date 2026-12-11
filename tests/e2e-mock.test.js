@@ -257,3 +257,39 @@ test('2B-3: Publicar em DRY_RUN=true só simula a contagem e fecha em Fechar', a
   const pub = (await (await fetch(mock.url + 'api/mock/publicar-consultar')).json()).publicado;
   assert.deepEqual(pub, {}, 'DRY_RUN=true não pode publicar nada');
 });
+
+test('2B-4: painel UI — prévia por aluno na caixa de colagem (MATCH/ACIMA DO TETO/MISSING)', async (t) => {
+  pularSeSemNavegador(t);
+  const { createPanel } = await import('../lib/panel.js');
+  const painel = await createPanel({
+    adapter: {
+      scan: async () => [{
+        code: 'MAST1-0069', name: 'Houston', situacao: 'Em andamento',
+        students: ['Ana Silva', 'Bruno Souza'],
+      }],
+      execute: async () => { throw new Error('não deve executar neste teste'); },
+    },
+  });
+  const pg = await browser.newPage();
+  try {
+    await pg.goto(painel.url, { waitUntil: 'domcontentloaded' });
+    await pg.click('#btn-scan');
+    await pg.click('#lista-turmas input[type="checkbox"]');
+    const wrap = pg.locator('.somativa[data-eval="Teste Oral Final"]');
+    await wrap.locator('select[name="modo"]').selectOption('list');
+    await wrap.locator('textarea[name="lista"]')
+      .fill('Ana Silva 18,5\nBruno\t25,00\nZeca 5,0');
+    const linhas = wrap.locator('.preview-tabela tr');
+    await linhas.first().waitFor({ state: 'visible', timeout: 8000 });
+    assert.equal(await linhas.count(), 3);
+    assert.match(await linhas.nth(0).innerText(), /Ana Silva[\s\S]*18,50[\s\S]*MATCH/);
+    assert.match(await linhas.nth(1).innerText(), /Bruno[\s\S]*ACIMA DO TETO/);
+    assert.match(await linhas.nth(2).innerText(), /Zeca[\s\S]*MISSING/);
+    // Nota acima do teto impede o envio (data-valid false).
+    assert.equal(
+      await wrap.locator('textarea[name="lista"]').getAttribute('data-valid'), 'false');
+  } finally {
+    await pg.close();
+    await painel.close();
+  }
+});

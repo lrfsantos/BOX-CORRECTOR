@@ -1,80 +1,152 @@
-/* box-corrector — Painel Local */
+/* box-corrector — Painel Local (estilo Windows 10 Desktop, auditoria 11/12)
+   Paleta: fundo #F3F3F3, cartões #FFFFFF, bordas planas 1px #D1D1D1,
+   destaque #0078D4 (hover #106EBE, foco #005A9E), tipografia Segoe UI. */
 :root {
-  --borda: #d4d4d8;
-  --texto: #18181b;
-  --fundo-suave: #fafafa;
-  --ok: #166534;
-  --erro: #b91c1c;
+  --azul: #0078d4;
+  --azul-hover: #106ebe;
+  --azul-foco: #005a9e;
+  --borda: #d1d1d1;
+  --fundo: #f3f3f3;
+  --cartao: #ffffff;
+  --texto: #1b1b1b;
+  --texto-suave: #616161;
+  --ok: #107c10;
+  --erro: #d13438;
+  --aviso: #ca5010;
 }
 * { box-sizing: border-box; }
 body {
-  font-family: system-ui, -apple-system, "Segoe UI", sans-serif;
+  font-family: "Segoe UI", system-ui, -apple-system, sans-serif;
   color: var(--texto);
-  max-width: 860px;
+  background: var(--fundo);
+  max-width: 880px;
   margin: 0 auto;
   padding: 1rem;
   line-height: 1.45;
+  font-size: 14px;
 }
-header h1 { margin: 0; font-size: 1.4rem; }
-header p { margin: 0 0 1rem; color: #52525b; font-size: .9rem; }
-section { margin-bottom: 1.5rem; }
-h2 { font-size: 1.1rem; border-bottom: 1px solid var(--borda); padding-bottom: .3rem; }
+
+/* Barra de título estilo janela desktop */
+#barra-titulo {
+  background: var(--cartao);
+  border: 1px solid var(--borda);
+  padding: .55rem .9rem;
+  margin-bottom: 1rem;
+  display: flex;
+  align-items: center;
+  gap: .75rem;
+}
+#barra-titulo h1 {
+  margin: 0;
+  font-size: .95rem;
+  font-weight: 600;
+  letter-spacing: .01em;
+}
+
+/* Badges planos (status de turma/avaliação/modo) */
+.badge {
+  display: inline-block;
+  border: 1px solid var(--borda);
+  border-radius: 2px;
+  background: var(--cartao);
+  color: var(--texto-suave);
+  font-size: .72rem;
+  font-weight: 600;
+  padding: .05rem .45rem;
+  text-transform: uppercase;
+  letter-spacing: .02em;
+}
+.badge.situacao-turma { margin-left: .4rem; }
+.badge.status-match { border-color: var(--ok); color: var(--ok); }
+.badge.status-acima-do-teto,
+.badge.status-ambiguous { border-color: var(--erro); color: var(--erro); }
+.badge.status-missing { border-color: var(--aviso); color: var(--aviso); }
+.badge.status-ok { border-color: var(--ok); color: var(--ok); }
+#modo-simulacao.modo-seguro { border-color: var(--ok); color: var(--ok); }
+#modo-simulacao.modo-real { border-color: var(--erro); color: var(--erro); }
+
+section { margin-bottom: 1.25rem; }
+h2 { font-size: 1rem; font-weight: 600; border-bottom: 1px solid var(--borda); padding-bottom: .3rem; }
 
 button {
   font: inherit;
-  padding: .45rem .9rem;
+  padding: .4rem .95rem;
   border: 1px solid var(--borda);
-  border-radius: 6px;
-  background: var(--fundo-suave);
+  border-radius: 2px;
+  background: var(--cartao);
+  color: var(--texto);
   cursor: pointer;
 }
-button:hover:not(:disabled) { background: #f4f4f5; }
-button:disabled { opacity: .5; cursor: not-allowed; }
+#btn-run {
+  background: var(--azul);
+  border-color: var(--azul);
+  color: #ffffff;
+  font-weight: 600;
+}
+#btn-run:hover:not(:disabled) { background: var(--azul-hover); }
+#btn-run:focus { outline: 2px solid var(--azul-foco); outline-offset: 1px; }
+button:hover:not(:disabled):not(#btn-run) { background: #f0f0f0; }
+button:focus-visible { outline: 2px solid var(--azul-foco); outline-offset: 1px; }
+button:disabled { opacity: .45; cursor: not-allowed; }
 
 #status.erro { color: var(--erro); }
 #status.ok { color: var(--ok); }
 
 #lista-turmas { list-style: none; padding: 0; }
-#lista-turmas li { padding: .35rem 0; }
+#lista-turmas li { padding: .3rem 0; }
 #lista-turmas .codigo { font-weight: 600; font-variant-numeric: tabular-nums; }
-#lista-turmas .nome { color: #52525b; margin-left: .4rem; }
+#lista-turmas .nome { color: var(--texto-suave); margin-left: .4rem; }
 
+/* Cartões por turma: brancos, borda plana, acento azul à esquerda */
 .cartao-turma {
   border: 1px solid var(--borda);
-  border-radius: 8px;
-  padding: 1rem;
+  border-left: 4px solid var(--azul);
+  border-radius: 2px;
+  padding: .9rem 1rem;
   margin-bottom: 1rem;
-  background: var(--fundo-suave);
+  background: var(--cartao);
 }
-.cartao-turma[data-class-code] { border-left: 4px solid #2563eb; }
-.cartao-turma h3 { margin: 0 0 .6rem; font-size: 1rem; }
+.cartao-turma h3 { margin: 0 0 .6rem; font-size: .95rem; }
 .cartao-turma fieldset {
   border: 1px solid var(--borda);
-  border-radius: 6px;
+  border-radius: 2px;
   margin: .6rem 0;
   padding: .5rem .8rem;
 }
-.cartao-turma legend { font-size: .85rem; font-weight: 600; }
-.cartao-turma label { display: block; margin: .3rem 0; font-size: .92rem; }
-.cartao-turma .aviso { color: #a16207; font-size: .85rem; margin: .2rem 0; }
+.cartao-turma legend { font-size: .82rem; font-weight: 600; padding: 0 .3rem; }
+.cartao-turma label { display: block; margin: .3rem 0; font-size: .9rem; }
+.cartao-turma .aviso { color: var(--aviso); font-size: .85rem; margin: .2rem 0; }
 .cartao-turma textarea {
   width: 100%;
   min-height: 6rem;
-  font-family: ui-monospace, Consolas, monospace;
+  border: 1px solid var(--borda);
+  border-radius: 2px;
+  font-family: Consolas, ui-monospace, monospace;
   font-size: .85rem;
   margin-top: .4rem;
+  padding: .35rem;
 }
-.cartao-turma .preview-lista { display: block; font-size: .8rem; color: #52525b; }
-.cartao-turma .preview-lista.erro { color: var(--erro); }
+.cartao-turma textarea:focus { outline: 2px solid var(--azul-foco); outline-offset: 0; }
+.cartao-turma input[type="text"] {
+  border: 1px solid var(--borda);
+  border-radius: 2px;
+  padding: .2rem .35rem;
+}
+.cartao-turma input[type="text"]:focus { outline: 2px solid var(--azul-foco); outline-offset: 0; }
 .somativa { margin-bottom: .5rem; }
-.somativa select { font: inherit; margin-left: .5rem; }
+.somativa select { font: inherit; margin-left: .5rem; border: 1px solid var(--borda); border-radius: 2px; }
+.preview-lista { display: block; font-size: .82rem; color: var(--texto-suave); margin-top: .3rem; }
+.preview-lista.erro { color: var(--erro); }
+.preview-tabela { border-collapse: collapse; width: 100%; }
+.preview-tabela td { border-bottom: 1px solid var(--fundo); padding: .15rem .4rem; }
+.preview-tabela td:first-child { font-weight: 600; }
 
 #relatorio-texto {
-  background: var(--fundo-suave);
+  background: var(--cartao);
   border: 1px solid var(--borda);
-  border-radius: 6px;
+  border-radius: 2px;
   padding: .8rem;
   white-space: pre-wrap;
-  font-family: ui-monospace, Consolas, monospace;
-  font-size: .85rem;
+  font-family: Consolas, ui-monospace, monospace;
+  font-size: .82rem;
 }

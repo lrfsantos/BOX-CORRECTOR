@@ -64,15 +64,30 @@ test('POST /api/preview-list valida lista contra o teto informado', async () => 
   const ok = await call('Ana Silva 8,5\nBruno\t9', '10');
   assert.equal(ok.ok, true);
   assert.deepEqual(ok.entries, [
-    { name: 'Ana Silva', grade: '8,50' },
-    { name: 'Bruno', grade: '9,00' },
+    { name: 'Ana Silva', grade: '8,50', status: 'OK' },
+    { name: 'Bruno', grade: '9,00', status: 'OK' },
   ]);
 
   const fora = await call('Ana 11,00', '10');
-  assert.equal(fora.entries[0].error, 'nota fora de [0, 10]');
+  assert.equal(fora.entries[0].status, 'ACIMA DO TETO');
 
   const semTeto = await call('Ana 8,5', 'xpto');
   assert.equal(semTeto.ok, false);
+});
+
+test('POST /api/preview-list: prévia por aluno (MATCH/AMBIGUOUS/MISSING)', async () => {
+  const p = await startPanel();
+  const call = (text) => fetch(p.url + 'api/preview-list', {
+    method: 'POST', headers: { 'Content-Type': 'application/json' },
+    body: JSON.stringify({ text, max: '10', students: ['Ana Silva', 'Ana Souza', 'Bruno Souza'] }),
+  }).then(r => r.json());
+
+  const r = await call('Ana Silva 8,5\nAna 5,0\nZeca 7,0');
+  assert.deepEqual(r.entries, [
+    { name: 'Ana Silva', grade: '8,50', status: 'MATCH' },
+    { name: 'Ana', grade: '5,00', status: 'AMBIGUOUS' }, // "Ana" casa com duas
+    { name: 'Zeca', grade: '7,00', status: 'MISSING' }, // não está na turma
+  ]);
 });
 
 test('POST /api/run: isolamento de payload entre duas turmas simultâneas', async () => {
