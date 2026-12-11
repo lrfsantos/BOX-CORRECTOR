@@ -11,8 +11,6 @@
 // ============================================================
 import fs from 'node:fs';
 import path from 'node:path';
-import readline from 'node:readline/promises';
-import { stdin as input, stdout as output } from 'node:process';
 import CFG from '../lib/config.js';
 import { launch } from '../lib/browser.js';
 import { sanitizeLog } from '../lib/security.js';
@@ -42,13 +40,15 @@ const { browser, page } = await launch({ headless: false, fresh: true });
 try {
   await page.goto('https://www.cnabox.com.br/', { waitUntil: 'domcontentloaded' });
   console.log('Janela aberta. Faça login, escolha a unidade, feche o popup de versão');
-  console.log('e navegue manualmente até a grade de turmas. Depois digite "capturar".');
-  const rl = readline.createInterface({ input, output });
-  const resposta = (await rl.question('> ')).trim().toLowerCase();
-  rl.close();
-  if (resposta !== 'capturar') {
-    console.log('Captura cancelada pelo operador.');
+  console.log('e navegue manualmente até a grade de turmas. Depois digite "capturar" no chat.');
+  const sinal = path.join(CFG.ROOT, 'tmp', 'capturar.sinal');
+  for (let i = 0; i < 1800 && !fs.existsSync(sinal); i++) {
+    await new Promise(r => setTimeout(r, 1000));
+  }
+  if (!fs.existsSync(sinal)) {
+    console.log('Sem sinal de captura; nada foi gravado.');
   } else {
+    fs.unlinkSync(sinal);
     // 1) Modal já preparado pelo professor: ler ANTES de qualquer navegação.
     const modalAberto = page.locator('#modal-avaliacao:visible, #modal-publicar:visible, .modal.in:visible:has-text("NOTAS DAS AVALIAÇÕES")').first();
     if (await modalAberto.count()) {
