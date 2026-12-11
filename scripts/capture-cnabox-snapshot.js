@@ -23,7 +23,7 @@ const destino = path.join(CFG.ROOT, 'tmp', 'cnabox-snapshot',
 fs.mkdirSync(destino, { recursive: true });
 
 const ids = String(process.env.CAPTURAR_IDS || '')
-  .split(',').map(s => s.trim()).filter(/^\d+$/);
+  .split(',').map(s => s.trim()).filter(s => /^\d+$/.test(s));
 
 const anonimizar = (html) => {
   let out = sanitizeLog(html); // e-mails, credenciais e nomes próprios
