@@ -19,23 +19,29 @@ body {
   font-family: "Segoe UI", system-ui, -apple-system, sans-serif;
   color: var(--texto);
   background: var(--fundo);
-  max-width: 880px;
+  max-width: 1080px;
   margin: 0 auto;
   padding: 1rem;
   line-height: 1.45;
   font-size: 14px;
 }
 
-/* Barra de título estilo janela desktop */
+/* Janela centralizada estilo desktop Windows 10 */
 #barra-titulo {
   background: var(--cartao);
-  border: 1px solid var(--borda);
+  border: 1px solid #d2d0ce;
   padding: .55rem .9rem;
   margin-bottom: 1rem;
   display: flex;
   align-items: center;
   gap: .75rem;
 }
+#progresso { background: var(--cartao); border: 1px solid #d2d0ce; padding: .7rem 1rem; margin-bottom: 1rem; }
+.stepper { list-style: none; display: flex; gap: 0; padding: 0; margin: 0 0 .4rem; }
+.stepper li { flex: 1; font-size: .78rem; color: var(--texto-suave); border-bottom: 2px solid #d2d0ce; padding: .3rem .5rem; }
+.stepper li.ativo { color: var(--azul); border-color: var(--azul); font-weight: 600; }
+.stepper li.concluido { color: var(--ok); border-color: var(--ok); }
+#progresso-texto { margin: .3rem 0 0; font-size: .82rem; color: var(--texto-suave); }
 #barra-titulo h1 {
   margin: 0;
   font-size: .95rem;
@@ -101,7 +107,7 @@ button:disabled { opacity: .45; cursor: not-allowed; }
 
 /* Cartões por turma: brancos, borda plana, acento azul à esquerda */
 .cartao-turma {
-  border: 1px solid var(--borda);
+  border: 1px solid #d2d0ce;
   border-left: 4px solid var(--azul);
   border-radius: 2px;
   padding: .9rem 1rem;

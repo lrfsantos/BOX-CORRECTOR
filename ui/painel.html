@@ -13,7 +13,17 @@
   </header>
 
   <main>
-    <section id="guiado">
+    <section id="progresso" aria-live="polite">
+      <ol class="stepper">
+        <li id="step-1" class="ativo">1. Varredura</li>
+        <li id="step-2">2. Escolha</li>
+        <li id="step-3">3. Conferência &amp; Notas</li>
+        <li id="step-4">4. Execução</li>
+      </ol>
+      <p id="progresso-texto">Varredura automática em andamento…</p>
+    </section>
+
+    <section id="guiado" hidden>
       <h2>O que você deseja lançar?</h2>
       <label><input type="radio" name="plano" value="licoes" checked> Só Lições</label>
       <label><input type="radio" name="plano" value="oral"> Lições + Prova Oral</label>

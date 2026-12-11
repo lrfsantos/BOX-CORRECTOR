@@ -323,8 +323,8 @@ test('2B-5: fluxo guiado — grade oficial bloqueia execução até tudo verde',
   const pg = await browser.newPage();
   try {
     await pg.goto(painel.url, { waitUntil: 'domcontentloaded' });
+    await pg.waitForSelector('#lista-turmas input[type=checkbox]', { timeout: 12000 });
     await pg.check('input[name="plano"][value="ambas"]');
-    await pg.click('#btn-scan');
     await pg.click('#lista-turmas input[type="checkbox"]');
     assert.equal(await pg.locator('#grade-oficial').isVisible(), true);
     assert.equal(await pg.locator('#btn-run').isDisabled(), true, 'sem notas, executar bloqueado');
@@ -372,7 +372,7 @@ test('2B-4: painel UI — prévia por aluno na caixa de colagem (MATCH/ACIMA DO 
   const pg = await browser.newPage();
   try {
     await pg.goto(painel.url, { waitUntil: 'domcontentloaded' });
-    await pg.click('#btn-scan');
+    await pg.waitForSelector('#lista-turmas input[type=checkbox]', { timeout: 12000 });
     await pg.click('#lista-turmas input[type="checkbox"]');
     const wrap = pg.locator('.somativa[data-eval="Teste Oral Final"]');
     await wrap.locator('select[name="modo"]').selectOption('list');

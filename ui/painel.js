@@ -264,12 +264,16 @@
   }
 
   // --- Fluxos ---------------------------------------------------------
-  $('#btn-scan').addEventListener('click', async () => {
+  async function executarScan() {
     setStatus('Escaneando turmas…');
     $('#btn-scan').disabled = true;
+    $('#progresso-texto').textContent = '1. Varredura automática do portal…';
     const r = await api('api/scan', {});
     $('#btn-scan').disabled = false;
-    if (!r.ok) return setStatus('Erro: ' + r.error, 'erro');
+    if (!r.ok) {
+      $('#progresso-texto').textContent = 'Varredura falhou: ' + r.error;
+      return setStatus('Erro: ' + r.error, 'erro');
+    }
     const ul = $('#lista-turmas');
     ul.innerHTML = '';
     const container = $('#cartoes-turmas');
@@ -308,8 +312,17 @@
     $('#turmas').hidden = false;
     $('#config-turmas').hidden = false;
     montarGrade(r.classes);
+    // A pergunta e os cartões só aparecem DEPOIS do scan (auditoria 11/12).
+    $('#guiado').hidden = false;
+    $('#step-1').className = 'concluido';
+    $('#step-2').className = 'ativo';
+    $('#progresso-texto').textContent = 'Varredura concluída: ' + r.classes.length + ' turma(s).';
     setStatus(`${r.classes.length} turma(s) escaneada(s).`, 'ok');
-  });
+  }
+
+  $('#btn-scan').addEventListener('click', executarScan);
+  // Scan automático na abertura do painel.
+  executarScan();
 
   $('#btn-run').addEventListener('click', async () => {
     const ul = $('#lista-turmas');

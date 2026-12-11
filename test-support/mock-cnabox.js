@@ -168,6 +168,14 @@ function shell(views) {
       <button id="modal-salvar" class="lancar-btn">Salvar</button></div>
     </div>
   </div>
+  <div id="detalhes-versao-box" class="modal">
+    <div class="modal-box">
+      <h3>DETALHES DA VERSÃO</h3>
+      <p>Versão 93.1.3 — popup que reaparece após a navegação da SPA.</p>
+      <button type="button" class="close" data-dismiss="modal">×</button>
+      <button type="button" id="versao-fechar">Fechar</button>
+    </div>
+  </div>
   <div id="modal-publicar-alunos" class="modal">
     <div class="modal-box">
       <h2>PUBLICAR AVALIAÇÃO</h2>
@@ -195,6 +203,13 @@ function shell(views) {
     }
     function render() {
       document.getElementById('view').innerHTML = VIEWS[chave()] || VIEWS['#/Dashboard'];
+      // Reproduz o portal real: o popup de versão reabre depois da SPA carregar.
+      if ((location.hash === '#/Turma' || location.hash === '#/Dashboard') && !window._mockSemPopupVersao) {
+        setTimeout(function () {
+          var pv = document.getElementById('detalhes-versao-box');
+          if (pv) pv.style.display = 'flex';
+        }, 150);
+      }
     }
     window.addEventListener('hashchange', render);
     document.addEventListener('click', function (e) {
@@ -203,6 +218,11 @@ function shell(views) {
       if (el && el.closest('#btnTrocaEscola')) {
         // Troca a query para forçar navegação documental (o adapter espera isso).
         location.href = '/?r=' + Date.now() + '#/Dashboard';
+        return;
+      }
+      if (t && (t.id === 'versao-fechar' || (t.hasAttribute && t.hasAttribute('data-dismiss')))) {
+        var pv = document.getElementById('detalhes-versao-box');
+        if (pv) pv.style.display = 'none';
         return;
       }
       var pub = el && el.closest('button.publicar-btn');
