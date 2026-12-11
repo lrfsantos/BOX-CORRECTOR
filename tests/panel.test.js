@@ -64,8 +64,8 @@ test('POST /api/preview-list valida lista contra o teto informado', async () => 
   const ok = await call('Ana Silva 8,5\nBruno\t9', '10');
   assert.equal(ok.ok, true);
   assert.deepEqual(ok.entries, [
-    { name: 'Ana Silva', grade: '8,50', status: 'OK' },
-    { name: 'Bruno', grade: '9,00', status: 'OK' },
+    { name: 'Ana Silva', grade: '8,50', status: 'OK', matched: null },
+    { name: 'Bruno', grade: '9,00', status: 'OK', matched: null },
   ]);
 
   const fora = await call('Ana 11,00', '10');
@@ -84,9 +84,9 @@ test('POST /api/preview-list: prévia por aluno (MATCH/AMBIGUOUS/MISSING)', asyn
 
   const r = await call('Ana Silva 8,5\nAna 5,0\nZeca 7,0');
   assert.deepEqual(r.entries, [
-    { name: 'Ana Silva', grade: '8,50', status: 'MATCH' },
-    { name: 'Ana', grade: '5,00', status: 'AMBIGUOUS' }, // "Ana" casa com duas
-    { name: 'Zeca', grade: '7,00', status: 'MISSING' }, // não está na turma
+    { name: 'Ana Silva', grade: '8,50', status: 'MATCH', matched: 'Ana Silva' },
+    { name: 'Ana', grade: '5,00', status: 'AMBIGUOUS', matched: null }, // "Ana" casa com duas
+    { name: 'Zeca', grade: '7,00', status: 'MISSING', matched: null }, // não está na turma
   ]);
 });
 

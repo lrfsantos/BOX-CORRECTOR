@@ -29,6 +29,148 @@
     } catch { /* modo fica em branco se /api/state falhar */ }
   })();
 
+  // --- Fluxo guiado (auditoria 11/12) ---------------------------------
+  const plano = () => document.querySelector('input[name="plano"]:checked')?.value || 'licoes';
+  const comProva = () => plano() !== 'licoes';
+  let gradeNomes = [];
+
+  function setStatusLinha(tr, texto) {
+    const badge = tr.querySelector('.badge');
+    badge.textContent = texto;
+    badge.className = 'badge status-' + texto.toLowerCase().replace(/\s+/g, '-');
+  }
+
+  function verificarGrade() {
+    const aviso = $('#grade-aviso');
+    if (!comProva()) { aviso.textContent = ''; return true; }
+    const linhas = [...$('#grade-lista').querySelectorAll('tr[data-nome]')];
+    if (!linhas.length) {
+      aviso.textContent = 'Cole a lista ou vincule os alunos para liberar a execução.';
+      return false;
+    }
+    for (const tr of linhas) {
+      const nota = tr.querySelector('input.nota').value.trim();
+      const faltou = tr.querySelector('input.faltou').checked;
+      const status = tr.querySelector('.badge').textContent;
+      const valor = Number(nota.replace(',', '.'));
+      if (status !== 'OK' || (!faltou && (!nota || !(valor >= 0 && valor <= 20)))) {
+        aviso.textContent = 'Tudo verde ou não começa: resolva AMBÍGUO/PENDENTE, notas acima do teto e alunos sem nota ou sem "Faltou".';
+        return false;
+      }
+    }
+    aviso.textContent = `${linhas.length} aluno(s) pronto(s).`;
+    return true;
+  }
+
+  function atualizarRun() {
+    const haTurma = !!$('#lista-turmas').querySelector('input:checked');
+    $('#btn-run').disabled = !haTurma || !verificarGrade();
+  }
+
+  function garantirLinha(nome) {
+    const lista = $('#grade-lista');
+    let tabela = lista.querySelector('.grade-tabela');
+    if (!tabela) {
+      tabela = document.createElement('table');
+      tabela.className = 'grade-tabela';
+      lista.append(tabela);
+    }
+    let tr = [...tabela.querySelectorAll('tr[data-nome]')].find(l => l.dataset.nome === nome);
+    if (tr) return tr;
+    if (!gradeNomes.includes(nome)) gradeNomes.push(nome);
+    tr = document.createElement('tr');
+    tr.dataset.nome = nome;
+    const tdNome = document.createElement('td'); tdNome.textContent = nome;
+    const tdNota = document.createElement('td');
+    const inp = document.createElement('input');
+    inp.type = 'text'; inp.className = 'nota'; inp.size = 6;
+    tdNota.append(inp);
+    const tdFaltou = document.createElement('td');
+    const cb = document.createElement('input'); cb.type = 'checkbox'; cb.className = 'faltou';
+    const lbl = document.createElement('label'); lbl.append(cb, document.createTextNode(' Faltou'));
+    tdFaltou.append(lbl);
+    const tdStatus = document.createElement('td');
+    const badge = document.createElement('span');
+    badge.className = 'badge status-pendente'; badge.textContent = 'PENDENTE';
+    tdStatus.append(badge);
+    const tdVinc = document.createElement('td');
+    const sel = document.createElement('select');
+    sel.className = 'vincular'; sel.hidden = true;
+    const vazio = document.createElement('option'); vazio.value = ''; vazio.textContent = 'Vincular a:';
+    sel.append(vazio);
+    for (const n of gradeNomes) {
+      const op = document.createElement('option'); op.value = n; op.textContent = n; sel.append(op);
+    }
+    sel.addEventListener('change', () => {
+      if (!sel.value) return;
+      // Se o aluno já tem linha, reaproveita-a (não duplica) e transporta a nota.
+      const existente = [...tabela.querySelectorAll('tr[data-nome]')]
+        .find(l => l !== tr && l.dataset.nome === sel.value);
+      if (existente) {
+        const nota = tr.querySelector('input.nota').value.trim();
+        if (nota) {
+          existente.querySelector('input.nota').value = nota;
+          setStatusLinha(existente, 'OK');
+        }
+        tr.remove();
+      } else {
+        tr.dataset.nome = sel.value;
+        tdNome.textContent = sel.value;
+        setStatusLinha(tr, 'OK');
+      }
+      atualizarRun();
+    });
+    tdVinc.append(sel);
+    inp.addEventListener('input', () => {
+      setStatusLinha(tr, inp.value.trim() ? 'OK' : 'PENDENTE');
+      atualizarRun();
+    });
+    cb.addEventListener('change', () => {
+      inp.disabled = cb.checked;
+      setStatusLinha(tr, cb.checked ? 'OK' : (inp.value.trim() ? 'OK' : 'PENDENTE'));
+      atualizarRun();
+    });
+    tr.append(tdNome, tdNota, tdFaltou, tdStatus, tdVinc);
+    tabela.append(tr);
+    return tr;
+  }
+
+  function montarGrade(classes) {
+    const lista = $('#grade-lista');
+    lista.textContent = '';
+    gradeNomes = [...new Set(classes.flatMap(c => (c.students || [])))];
+    for (const nome of gradeNomes) garantirLinha(nome);
+    $('#grade-oficial').hidden = !comProva();
+    atualizarRun();
+  }
+
+  for (const radio of document.querySelectorAll('input[name="plano"]')) {
+    radio.addEventListener('change', () => {
+      $('#grade-oficial').hidden = !comProva();
+      atualizarRun();
+    });
+  }
+
+  $('#grade-colar').addEventListener('input', async () => {
+    if (!comProva()) return;
+    const texto = $('#grade-colar').value;
+    const r = await api('api/preview-list', { text: texto, max: '20', students: gradeNomes });
+    if (!r.ok) return;
+    for (const e of r.entries) {
+      // MATCH vincula ao aluno OFICIAL da turma (não cria linha duplicada).
+      const tr = garantirLinha(e.matched || e.name);
+      const sel = tr.querySelector('select.vincular');
+      if (e.status === 'MATCH' && e.grade) {
+        tr.querySelector('input.nota').value = e.grade;
+        setStatusLinha(tr, 'OK');
+      } else {
+        setStatusLinha(tr, e.status === 'ACIMA DO TETO' ? 'ACIMA DO TETO' : e.status);
+        sel.hidden = false;
+      }
+    }
+    atualizarRun();
+  });
+
   // --- Cartões por turma (estado isolado por data-class-code) ---------
   const tpl = $('#tpl-cartao-turma');
 
@@ -142,7 +284,7 @@
         // Cartão visível só com a turma marcada (evita preencher o errado).
         card.hidden = !cb.checked;
         $('#config-turmas').hidden = !ul.querySelector('input:checked');
-        $('#btn-run').disabled = !ul.querySelector('input:checked');
+        atualizarRun();
       });
       const span = document.createElement('span');
       span.className = 'codigo';
@@ -165,6 +307,7 @@
     }
     $('#turmas').hidden = false;
     $('#config-turmas').hidden = false;
+    montarGrade(r.classes);
     setStatus(`${r.classes.length} turma(s) escaneada(s).`, 'ok');
   });
 
@@ -187,11 +330,26 @@
         }
       }
       payload[code] = lerConfiguracao(card);
+      // Grade oficial (quando há prova no plano) substitui as listas dos cartões.
+      if (comProva()) {
+        const linhas = [...$('#grade-lista').querySelectorAll('tr[data-nome]')];
+        const lista = linhas
+          .filter(tr => !tr.querySelector('input.faltou').checked)
+          .map(tr => `${tr.dataset.nome} ${tr.querySelector('input.nota').value.trim()}`)
+          .join('\n');
+        if (plano() === 'oral' || plano() === 'ambas') {
+          payload[code].summative['Oral Test Final'] = { list: lista };
+        }
+        if (plano() === 'escrito' || plano() === 'ambas') {
+          payload[code].summative['Written Test Final'] = { list: lista };
+        }
+      }
     }
+    if (!verificarGrade()) return;
     setStatus('Executando…');
     $('#btn-run').disabled = true;
     const r = await api('api/run', { classes: payload });
-    $('#btn-run').disabled = false;
+    atualizarRun();
     if (!r.ok) return setStatus('Erro: ' + r.error, 'erro');
     $('#relatorio').hidden = false;
     $('#relatorio-texto').textContent = r.report.text;

@@ -258,6 +258,31 @@ test('2B-3: Publicar em DRY_RUN=true só simula a contagem e fecha em Fechar', a
   assert.deepEqual(pub, {}, 'DRY_RUN=true não pode publicar nada');
 });
 
+test('2B-5: avaliação com todas as notas já preenchidas é cancelada (nada salvo)', async (t) => {
+  pularSeSemNavegador(t);
+  await resetar();
+  process.env.DRY_RUN = 'false';
+  const notas = Object.fromEntries(
+    Array.from({ length: 6 }, (_, i) => [`Aluno Teste ${i + 1}`, '8,50']));
+  const { createCnabox } = await import('../lib/cnabox.js');
+  const { newClassReport } = await import('../lib/panel.js');
+  const adapter = await createCnabox({ page, portalUrl: mock.url.replace(/\/$/, '') });
+  await adapter.scan();
+  await page.evaluate((n) => { window._mockNotasExistentes = n; }, notas);
+  const cfg = {
+    continuous: false, lessons: true, summative: {}, publish: false,
+  };
+  const report = newClassReport('MAST1-0069', 'Houston');
+  await adapter.execute('MAST1-0069', cfg, report);
+  const saved = (await consultar()).saved;
+  assert.ok(!saved['Consolidation Activities - U5'], 'modal com todas as notas existentes não pode salvar');
+  const pend = report.pending.filter(p => /não foi alterado pois já tinha algo no lugar/.test(p.reason));
+  // O mock aplica as notas existentes a todas as avaliações (5 x 6 alunos).
+  assert.equal(pend.length, 30);
+  assert.match(pend[0].student, /\.$/, 'nome abreviado no relatório');
+  await page.evaluate(() => { window._mockNotasExistentes = null; });
+});
+
 test('2B-4: lista com nome fora da turma cancela a prova INTEIRA (sem parcial)', async (t) => {
   pularSeSemNavegador(t);
   await resetar();
@@ -281,6 +306,55 @@ test('2B-4: lista com nome fora da turma cancela a prova INTEIRA (sem parcial)',
   const pend = report.pending.find(p => p.evaluation === ORAL && /nome ausente no modal/.test(p.reason));
   assert.ok(pend, 'nome ausente no modal deve ir ao relatório');
   assert.equal(pend.student, 'Zeca De Outra Turma');
+});
+
+test('2B-5: fluxo guiado — grade oficial bloqueia execução até tudo verde', async (t) => {
+  pularSeSemNavegador(t);
+  const { createPanel } = await import('../lib/panel.js');
+  const painel = await createPanel({
+    adapter: {
+      scan: async () => [{
+        code: 'LAS-0001', name: 'Las Vegas', situacao: 'Em andamento',
+        students: ['Felipe Augusto de Rezende Misseno', 'Luis Felipe Santos Massaro', 'Gabriel Henrique Machado'],
+      }],
+      execute: async () => { throw new Error('não deve executar neste teste'); },
+    },
+  });
+  const pg = await browser.newPage();
+  try {
+    await pg.goto(painel.url, { waitUntil: 'domcontentloaded' });
+    await pg.check('input[name="plano"][value="ambas"]');
+    await pg.click('#btn-scan');
+    await pg.click('#lista-turmas input[type="checkbox"]');
+    assert.equal(await pg.locator('#grade-oficial').isVisible(), true);
+    assert.equal(await pg.locator('#btn-run').isDisabled(), true, 'sem notas, executar bloqueado');
+    await pg.fill('#grade-colar', 'Misseno 8,5\nMassaro 9,0\nGabriel 7,5');
+    await pg.waitForFunction(() => {
+      const b = [...document.querySelectorAll('.grade-tabela .badge')];
+      return b.length === 3 && b.every(x => x.textContent === 'OK');
+    }, null, { timeout: 8000 });
+    assert.equal(await pg.locator('#btn-run').isEnabled(), true, 'tudo verde libera execução');
+    // Nota acima do teto volta a bloquear.
+    await pg.locator('.grade-tabela tr[data-nome*="Misseno"] input.nota').fill('25,00');
+    assert.equal(await pg.locator('#btn-run').isDisabled(), true);
+    // AMBIGUOUS: "Felipe" casa com 2; vínculo resolve com 1 clique.
+    await pg.fill('#grade-colar', 'Felipe 8,0');
+    await pg.waitForFunction(() =>
+      [...document.querySelectorAll('.grade-tabela .badge')].some(x => x.textContent === 'AMBIGUOUS'),
+    null, { timeout: 8000 });
+    assert.equal(await pg.locator('#btn-run').isDisabled(), true);
+    const amb = pg.locator('.grade-tabela tr').last();
+    await amb.locator('select.vincular').selectOption('Luis Felipe Santos Massaro');
+    await pg.waitForFunction(() =>
+      [...document.querySelectorAll('.grade-tabela .badge')].every(x => x.textContent === 'OK'),
+    null, { timeout: 8000 });
+    // A nota 25,00 anterior continua acima do teto: corrigir para liberar.
+    await pg.locator('.grade-tabela tr[data-nome*="Misseno"] input.nota').fill('8,50');
+    assert.equal(await pg.locator('#btn-run').isEnabled(), true);
+  } finally {
+    await pg.close();
+    await painel.close();
+  }
 });
 
 test('2B-4: painel UI — prévia por aluno na caixa de colagem (MATCH/ACIMA DO TETO/MISSING)', async (t) => {

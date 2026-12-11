@@ -53,8 +53,30 @@ test('normalizeName remove acentos, espaços extras e caixa', () => {
   assert.equal(normalizeName('  João   DA SILVA  '), 'joao da silva');
 });
 
+test('matcher: equivalência fonética PT-BR (z/s, ss/c/ç, ph/f, y/i, duplicadas)', () => {
+  const alunos = [
+    { name: 'Luiz Carlos' }, { name: 'Misseno, Felipe' },
+    { name: 'Phillipe Yasmin' }, { name: 'Ana Cristina' },
+  ];
+  assert.equal(findStudentGrade('Luís Carlos', alunos).status, 'MATCH');
+  assert.equal(findStudentGrade('Felipe Miceno', alunos).status, 'MATCH');
+  assert.equal(findStudentGrade('Filipe Iasmin', alunos).status, 'MATCH');
+  assert.equal(findStudentGrade('Ana Cristina', alunos).status, 'MATCH');
+});
+
+test('matcher: sobrenome único resolve; "Felipe" com 2 alunos => AMBIGUOUS com candidatos', () => {
+  const alunos = [
+    { name: 'Felipe Augusto de Rezende Misseno' },
+    { name: 'Luis Felipe Santos Massaro' },
+  ];
+  assert.equal(findStudentGrade('Misseno', alunos).status, 'MATCH');
+  const amb = findStudentGrade('Felipe', alunos);
+  assert.equal(amb.status, 'AMBIGUOUS');
+  assert.equal(amb.matches.length, 2, 'nunca escolhe automaticamente entre 2 candidatos');
+});
+
 test('normalizeName remove pontuação (formato SOBRENOME, Nome do portal)', () => {
-  assert.equal(normalizeName('GIGLIO, ALICE GUEDES'), 'giglio alice guedes');
+  assert.equal(normalizeName('GIGLIO, ALICE GUEDES'), 'giglio alise guedes');
   assert.equal(normalizeName('Maria Júlia de Castro Dias.'), 'maria julia de castro dias');
 });
 

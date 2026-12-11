@@ -59,8 +59,10 @@ body {
 .badge.situacao-turma { margin-left: .4rem; }
 .badge.status-match { border-color: var(--ok); color: var(--ok); }
 .badge.status-acima-do-teto,
-.badge.status-ambiguous { border-color: var(--erro); color: var(--erro); }
-.badge.status-missing { border-color: var(--aviso); color: var(--aviso); }
+.badge.status-ambiguous,
+.badge.status-ambiguou { border-color: var(--erro); color: var(--erro); }
+.badge.status-missing,
+.badge.status-pendente { border-color: var(--aviso); color: var(--aviso); }
 .badge.status-ok { border-color: var(--ok); color: var(--ok); }
 #modo-simulacao.modo-seguro { border-color: var(--ok); color: var(--ok); }
 #modo-simulacao.modo-real { border-color: var(--erro); color: var(--erro); }
@@ -140,6 +142,15 @@ button:disabled { opacity: .45; cursor: not-allowed; }
 .preview-tabela { border-collapse: collapse; width: 100%; }
 .preview-tabela td { border-bottom: 1px solid var(--fundo); padding: .15rem .4rem; }
 .preview-tabela td:first-child { font-weight: 600; }
+
+/* Grade oficial por turma (fluxo guiado das provas) */
+#guiado label { display: inline-block; margin-right: 1rem; font-size: .9rem; }
+#grade-colar { width: 100%; font-family: Consolas, ui-monospace, monospace; font-size: .85rem; border: 1px solid var(--borda); padding: .35rem; }
+.grade-tabela { border-collapse: collapse; width: 100%; background: var(--cartao); margin-top: .5rem; }
+.grade-tabela th, .grade-tabela td { border: 1px solid var(--borda); padding: .25rem .4rem; font-size: .82rem; }
+.grade-tabela th { background: var(--fundo); text-align: left; }
+.grade-tabela input[type="text"] { border: 1px solid var(--borda); padding: .15rem .3rem; width: 70px; }
+#grade-aviso { font-size: .85rem; color: var(--aviso); }
 
 #relatorio-texto {
   background: var(--cartao);

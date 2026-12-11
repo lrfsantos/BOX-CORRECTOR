@@ -253,6 +253,13 @@ function shell(views) {
         document.getElementById('modal-max').textContent = Number(max).toFixed(2).replace('.', ',');
         document.querySelectorAll('#modal-alunos input[name="Nota"]').forEach(function (i) { i.value = '0,00'; });
         document.querySelectorAll('#modal-alunos input[name="Realizada"]').forEach(function (i) { i.checked = false; });
+        // Simula notas já gravadas no portal (teste de não-sobrescrita).
+        if (window._mockNotasExistentes) {
+          Object.keys(window._mockNotasExistentes).forEach(function (nome) {
+            var inp = document.querySelector('#modal-alunos input[name="Nota"][data-aluno="' + nome + '"]');
+            if (inp) inp.value = window._mockNotasExistentes[nome];
+          });
+        }
         document.getElementById('modal-publicar').checked = false;
         modal.style.display = 'flex';
         return;

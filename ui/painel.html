@@ -13,6 +13,14 @@
   </header>
 
   <main>
+    <section id="guiado">
+      <h2>O que você deseja lançar?</h2>
+      <label><input type="radio" name="plano" value="licoes" checked> Só Lições</label>
+      <label><input type="radio" name="plano" value="oral"> Lições + Prova Oral</label>
+      <label><input type="radio" name="plano" value="escrito"> Lições + Prova Escrita</label>
+      <label><input type="radio" name="plano" value="ambas"> Lições + Ambas as Provas</label>
+    </section>
+
     <section id="acoes">
       <button id="btn-scan" type="button">Escanear turmas</button>
       <span id="status" role="status"></span>
@@ -22,6 +30,15 @@
       <h2>Turmas escaneadas</h2>
       <ul id="lista-turmas"></ul>
       <button id="btn-run" type="button" disabled>Iniciar lançamento</button>
+    </section>
+
+    <section id="grade-oficial" hidden>
+      <h2>Grade oficial das provas</h2>
+      <label>Cole a lista em bloco (Ctrl+V do Excel/Sheets):
+        <textarea id="grade-colar" rows="4" placeholder="Nome 8,5&#10;Nome Sobrenome	9,00"></textarea>
+      </label>
+      <div id="grade-lista"></div>
+      <p id="grade-aviso" role="status"></p>
     </section>
 
     <section id="config-turmas" hidden>
