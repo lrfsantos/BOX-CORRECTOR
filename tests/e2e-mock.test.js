@@ -258,6 +258,31 @@ test('2B-3: Publicar em DRY_RUN=true só simula a contagem e fecha em Fechar', a
   assert.deepEqual(pub, {}, 'DRY_RUN=true não pode publicar nada');
 });
 
+test('2B-4: lista com nome fora da turma cancela a prova INTEIRA (sem parcial)', async (t) => {
+  pularSeSemNavegador(t);
+  await resetar();
+  const listaErrada = [
+    'Aluno Teste 1 9,00', 'Aluno Teste 2 8,00', 'Aluno Teste 3 7,50',
+    'Aluno Teste 4 10,00', 'Aluno Teste 5 6,00', 'Aluno Teste 6 9,00',
+    'Zeca De Outra Turma 8,00', // nome que não existe no modal
+  ].join('\n');
+  const cfgLista = {
+    continuous: false,
+    lessons: false,
+    summative: {
+      'Oral Test Final': { list: listaErrada },
+      'Written Test Final': 'manual',
+    },
+    publish: false,
+  };
+  const { report } = await executar(false, cfgLista);
+  const saved = (await consultar()).saved;
+  assert.ok(!saved[ORAL], 'prova com lista de outra turma não pode ser salva');
+  const pend = report.pending.find(p => p.evaluation === ORAL && /nome ausente no modal/.test(p.reason));
+  assert.ok(pend, 'nome ausente no modal deve ir ao relatório');
+  assert.equal(pend.student, 'Zeca De Outra Turma');
+});
+
 test('2B-4: painel UI — prévia por aluno na caixa de colagem (MATCH/ACIMA DO TETO/MISSING)', async (t) => {
   pularSeSemNavegador(t);
   const { createPanel } = await import('../lib/panel.js');
