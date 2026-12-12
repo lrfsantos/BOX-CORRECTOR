@@ -188,6 +188,8 @@
     $('#guiado').hidden = !selecionadas.length || !comProva || soPublicar;
     $('#step-2').className = selecionadas.length ? 'concluido' : 'ativo';
     $('#step-3').className = $('#guiado').hidden ? '' : 'ativo';
+    document.querySelectorAll('.cartao-turma').forEach(c =>
+      c.classList.toggle('selecionada', selecionadas.includes(c.dataset.classCode)));
     atualizarRun();
   }
 
@@ -237,6 +239,27 @@
       }
       card.querySelector('.titulo-turma').after(det);
       const pend = avs.filter(a => /pendente/i.test(a.situacao) && !a.weblesson);
+      const prontas = avs.filter(a => /realizado/i.test(a.situacao));
+      const sincronizadas = avs.filter(a => /sincronizado/i.test(a.situacao));
+      const pilulas = document.createElement('div');
+      pilulas.className = 'pilulas';
+      for (const [texto, cls] of [
+        [`${pend.length} Pendentes`, 'pendentes'],
+        [`${prontas.length} Prontas p/ Publicar`, 'publicar'],
+        [`${sincronizadas.length} Sincronizadas`, 'sincronizado'],
+      ]) {
+        const p = document.createElement('span');
+        p.className = 'pilula ' + cls;
+        p.textContent = texto;
+        pilulas.append(p);
+      }
+      det.after(pilulas);
+      const livro = document.createElement('span');
+      livro.className = 'badge';
+      livro.textContent = avs.some(a => /portfólio|portfolio/i.test(a.tipo))
+        ? 'Livro Fly / CJ1'
+        : /teen/i.test(cls.name || '') ? 'Teen' : 'Adulto Tradicional';
+      card.querySelector('.titulo-turma').after(livro);
       card.querySelector('.modo-publicar').hidden =
         !avs.some(a => /realizado/i.test(a.situacao));
       if (!pend.length) {
@@ -371,6 +394,11 @@
         // Cartão visível só com a turma marcada (evita preencher o errado).
         card.hidden = !cb.checked;
         sincronizarGuiado();
+      });
+      // Etapa 2: o card inteiro é clicável (realce Aero quando selecionado).
+      card.addEventListener('click', ev => {
+        if (ev.target.closest('input, button, select, textarea, label, a')) return;
+        cb.click();
       });
       const span = document.createElement('span');
       span.className = 'codigo';
