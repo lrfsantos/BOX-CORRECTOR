@@ -65,13 +65,17 @@ function navbar() {
 }
 
 function avaliacaoRow(desc, peso, situacao, actions = '') {
-  const cls = situacao === 'Realizado' ? 'badge-info' : 'badge-danger';
-  return `<tr><td>${desc}</td><td>${peso}</td>` +
-    `<td><span class="label badge ${cls}">${situacao}</span></td><td>${actions}</td></tr>`;
+  // Anatomia real (snapshot 2026-12-11): span.label.label-info | label-danger,
+  // checkbox temWebLesson hidden na própria célula da descrição.
+  const cls = situacao === 'Realizado' || situacao === 'Sincronizado' ? 'label-info' : 'label-danger';
+  return `<tr><td>${desc}<input type="checkbox" name="temWebLesson" hidden></td>` +
+    `<td>${peso}</td><td><span class="label ${cls}">${situacao}</span></td><td>${actions}</td></tr>`;
 }
 
+// Anatomia real: <a class="modal-avaliacao" href="#modal-avaliacao" data-value>Editar</a>
+// (mantém data-eval/data-max e .lancar-btn para o motor e o mock continuarem operando).
 const lancar = (desc, max) =>
-  `<button class="lancar-btn" data-eval="${desc}" data-max="${max}">Lançar</button>`;
+  `<a class="btn btn-xs lancar-btn modal-avaliacao" href="#modal-avaliacao" data-eval="${desc}" data-max="${max}">Editar</a>`;
 
 function loginView() {
   return `${navbar()}<div class="lockscreen"><form id="formEscola">
@@ -118,8 +122,9 @@ function detalhesView(t) {
       avaliacaoRow('Oral Production - U1', '1,5', 'Pendente', lancar('Oral Production - U1', '15')) +
       avaliacaoRow('Project - U1', '1,0', 'Pendente', lancar('Project - U1', '10'))
     : avaliacaoRow('Continuous Performance - MID', '5,0', 'Realizado',
-      '<button class="publicar-btn" data-eval="Continuous Performance - MID">Publicar</button>') +
-      avaliacaoRow('Continuous Performance - FINAL', '5,0', 'Realizado');
+      '<a class="btn btn-xs modal-avaliacao-publicar" href="#modal-publicar" data-eval="Continuous Performance - MID">Publicar</a>') +
+      avaliacaoRow('Continuous Performance - FINAL', '5,0', 'Realizado') +
+      avaliacaoRow('Digital Content - U1', '0,0', 'Sincronizado');
 
   return `${navbar()}<div style="padding:1.5rem;">
     <h1 class="page-title">${t.code} &mdash; ${t.name}</h1>
@@ -229,8 +234,9 @@ function shell(views) {
         if (pv) pv.style.display = 'none';
         return;
       }
-      var pub = el && el.closest('button.publicar-btn');
+      var pub = el && el.closest('.modal-avaliacao-publicar');
       if (pub) {
+        e.preventDefault();
         document.getElementById('pub-eval-label').textContent = pub.getAttribute('data-eval');
         document.getElementById('modal-publicar-alunos').style.display = 'flex';
         return;
@@ -269,8 +275,9 @@ function shell(views) {
         }
         return;
       }
-      var btn = el && el.closest('button.lancar-btn[data-eval]');
+      var btn = el && el.closest('.lancar-btn[data-eval]');
       if (btn) {
+        e.preventDefault(); // âncora real tem href="#modal-avaliacao": não mudar o hash da SPA
         atual = btn.getAttribute('data-eval');
         var max = btn.getAttribute('data-max') || '10';
         document.getElementById('modal-eval-label').textContent = atual;
@@ -316,10 +323,10 @@ function shell(views) {
         // Lentidão real do portal: o badge só muda 600ms depois do Salvar.
         setTimeout(function () {
           if (window._mockModoFalha) return; // simula salvamento NÃO confirmado
-          document.querySelectorAll('button.lancar-btn[data-eval]').forEach(function (b) {
+          document.querySelectorAll('.lancar-btn[data-eval]').forEach(function (b) {
             if (b.getAttribute('data-eval') !== payload.eval) return;
             var badge = b.closest('tr').querySelector('.label');
-            if (badge) { badge.textContent = 'Realizado'; badge.className = 'label badge badge-info'; }
+            if (badge) { badge.textContent = 'Realizado'; badge.className = 'label label-info'; }
             b.remove();
           });
         }, 600);
