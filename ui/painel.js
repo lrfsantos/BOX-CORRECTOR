@@ -175,6 +175,31 @@
   // --- Cartões por turma (estado isolado por data-class-code) ---------
   const tpl = $('#tpl-cartao-turma');
 
+  function sincronizarGuiado() {
+    const ul = $('#lista-turmas');
+    const selecionadas = [...ul.querySelectorAll('input:checked')].map(cb => cb.dataset.code);
+    const cards = selecionadas.map(code => [...document.querySelectorAll('.cartao-turma')]
+      .find(e => e.dataset.classCode === code)).filter(Boolean);
+    const comProva = selecionadas.some(code => (classesCache.get(code)?.avaliacoes || [])
+      .some(a => /pendente/i.test(a.situacao) && /oral|escrit|written|teste/i.test(a.descricao)));
+    const soPublicar = cards.some(c =>
+      c.querySelector('input[name="modo-execucao"][value="publicar"]')?.checked);
+    $('#config-turmas').hidden = !selecionadas.length;
+    $('#guiado').hidden = !selecionadas.length || !comProva || soPublicar;
+    $('#step-2').className = selecionadas.length ? 'concluido' : 'ativo';
+    $('#step-3').className = $('#guiado').hidden ? '' : 'ativo';
+    atualizarRun();
+  }
+
+  // Modo "Apenas Publicar": esconde TODOS os controles de lançamento.
+  function aplicarControles(card) {
+    const soPublicar = card.querySelector('input[name="modo-execucao"][value="publicar"]')?.checked;
+    for (const [sel, flag] of [['.acao-continua', 'temContinua'], ['.acao-licoes', 'temLicoes'], ['.somativas', 'temSomativas']]) {
+      const el = card.querySelector(sel);
+      if (el) el.hidden = !!soPublicar || card.dataset[flag] !== '1';
+    }
+  }
+
   function montarCartao(cls, checked) {
     const node = tpl.content.cloneNode(true);
     const card = node.querySelector('.cartao-turma');
@@ -212,16 +237,24 @@
       }
       card.querySelector('.titulo-turma').after(det);
       const pend = avs.filter(a => /pendente/i.test(a.situacao) && !a.weblesson);
+      card.querySelector('.modo-publicar').hidden =
+        !avs.some(a => /realizado/i.test(a.situacao));
       if (!pend.length) {
         const aviso = document.createElement('p');
         aviso.className = 'aviso';
-        aviso.textContent = 'Nenhuma avaliação pendente nesta turma.';
+        aviso.textContent = 'Nenhuma avaliação pendente nesta turma — use "Apenas Publicar Notas Já Lançadas".';
         det.after(aviso);
       }
       const texto = pend.map(a => (a.tipo + ' ' + a.descricao).toLowerCase()).join(' | ');
-      card.querySelector('.acao-continua').hidden = !/continu|production|project/.test(texto);
-      card.querySelector('.acao-licoes').hidden = !/consolid|liç|lic|portfólio|portfolio/.test(texto);
-      card.querySelector('.somativas').hidden = !/oral|escrit|written/.test(texto);
+      card.dataset.temContinua = String(/continu|production|project/.test(texto));
+      card.dataset.temLicoes = String(/consolid|liç|lic|portfólio|portfolio/.test(texto));
+      card.dataset.temSomativas = String(/oral|escrit|written/.test(texto));
+      aplicarControles(card);
+      card.querySelectorAll('input[name="modo-execucao"]').forEach(radio =>
+        radio.addEventListener('change', () => {
+          aplicarControles(card);
+          sincronizarGuiado();
+        }));
       card.querySelectorAll('.somativa').forEach(wrap => {
         const alvo = wrap.dataset.eval.toLowerCase();
         const oral = alvo.includes('oral');
@@ -295,6 +328,7 @@
 
   function lerConfiguracao(card) {
     const cfg = {
+      mode: card.querySelector('input[name="modo-execucao"][value="publicar"]')?.checked ? 'publicar' : 'lancar',
       continuous: card.querySelector('input[name="continuous"]').checked,
       lessons: card.querySelector('input[name="lessons"]').checked,
       lessonMin: card.querySelector('input[name="lessonMin"]').value,
@@ -336,15 +370,7 @@
       cb.addEventListener('change', () => {
         // Cartão visível só com a turma marcada (evita preencher o errado).
         card.hidden = !cb.checked;
-        const selecionadas = [...ul.querySelectorAll('input:checked')].map(c => c.dataset.code);
-        $('#config-turmas').hidden = !selecionadas.length;
-        // Etapa 3: só aparece quando há prova PENDENTE de verdade na seleção.
-        const comProva = selecionadas.some(code => (classesCache.get(code)?.avaliacoes || [])
-          .some(a => /pendente/i.test(a.situacao) && /oral|escrit|written|teste/i.test(a.descricao)));
-        $('#guiado').hidden = !selecionadas.length || !comProva;
-        $('#step-2').className = selecionadas.length ? 'concluido' : 'ativo';
-        $('#step-3').className = comProva && selecionadas.length ? 'ativo' : '';
-        atualizarRun();
+        sincronizarGuiado();
       });
       const span = document.createElement('span');
       span.className = 'codigo';
@@ -431,7 +457,10 @@
         }
       }
     }
-    if (!verificarGrade()) return;
+    // No modo "Apenas Publicar" nenhuma nota é conferida/preenchida.
+    const soPublicar = selecionadas.length &&
+      selecionadas.every(code => payload[code].mode === 'publicar');
+    if (!soPublicar && !verificarGrade()) return;
     setStatus('Executando…');
     $('#btn-run').disabled = true;
     const r = await api('api/run', { classes: payload });

@@ -258,6 +258,27 @@ test('2B-3: Publicar em DRY_RUN=true só simula a contagem e fecha em Fechar', a
   assert.deepEqual(pub, {}, 'DRY_RUN=true não pode publicar nada');
 });
 
+test('2B-7: modo Apenas Publicar abre ZERO modal Editar e desmarca 0,00 (DRY_RUN=true)', async (t) => {
+  pularSeSemNavegador(t);
+  await resetar();
+  process.env.DRY_RUN = 'true';
+  const { createCnabox } = await import('../lib/cnabox.js');
+  const { newClassReport } = await import('../lib/panel.js');
+  const adapter = await createCnabox({ page, portalUrl: mock.url.replace(/\/$/, '') });
+  await adapter.scan();
+  const report = newClassReport('MAST1-0069', 'Houston');
+  await adapter.execute('MAST1-0069',
+    { mode: 'publicar', continuous: false, lessons: false, summative: {}, publish: true }, report);
+  assert.equal(await page.evaluate(() => window._mockModalEditarAbertas || 0), 0,
+    'nenhum modal Editar pode ser aberto no modo Apenas Publicar');
+  const pend = report.pending.find(p => /Publicar simulado/.test(p.reason));
+  assert.ok(pend, 'Publicar simulado deve registrar no relatório');
+  assert.match(pend.reason, /desmarcado\(s\) por nota 0,00/);
+  assert.equal(report.autoFilled, 0, 'nenhuma nota lançada');
+  const pub = (await (await fetch(mock.url + 'api/mock/publicar-consultar')).json()).publicado;
+  assert.deepEqual(pub, {}, 'DRY_RUN=true não pode publicar nada');
+});
+
 test('2B-6: nenhuma nota >0 => Cancelar, nunca Salvar (Pendente preservado)', async (t) => {
   pularSeSemNavegador(t);
   await resetar();

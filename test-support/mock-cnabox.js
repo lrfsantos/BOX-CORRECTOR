@@ -296,6 +296,7 @@ function shell(views) {
       var btn = el && el.closest('.lancar-btn[data-eval]');
       if (btn) {
         e.preventDefault(); // âncora real tem href="#modal-avaliacao": não mudar o hash da SPA
+        window._mockModalEditarAbertas = (window._mockModalEditarAbertas || 0) + 1;
         atual = btn.getAttribute('data-eval');
         var max = btn.getAttribute('data-max') || '10';
         document.getElementById('modal-eval-label').textContent = atual;
