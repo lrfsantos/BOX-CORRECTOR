@@ -121,6 +121,15 @@ test('matcher: aluno ausente => MISSING', () => {
   assert.equal(findStudentGrade('Zeca', [{ name: 'Ana' }]).status, 'MISSING');
 });
 
+test('matcher: abreviação do meio na lista ("Gabriela O. G.") casa com nome completo', () => {
+  const alunos = [{ name: 'Gabriela Oliveira Giglio' }, { name: 'Gabriela Souza Prado' }];
+  assert.equal(findStudentGrade('Gabriela O. G.', alunos).status, 'MATCH');
+  // "Maria G. Silva" não pode casar com "Maria Garcia Souza" (Silva falta)
+  const alvo = [{ name: 'Maria Gonçalva Silva' }, { name: 'Maria Garcia Souza' }];
+  assert.equal(findStudentGrade('Maria G. Silva', alvo).status, 'MATCH');
+  assert.equal(findStudentGrade('Maria G. Souza', alvo).status, 'MATCH');
+});
+
 // --- Teto dinâmico ----------------------------------------------------
 test('extractMaxGrade lê "Inserir nota de 0 a X" com acento e variações', () => {
   assert.equal(extractMaxGrade('Inserir nota de 0 a 5'), 5);
