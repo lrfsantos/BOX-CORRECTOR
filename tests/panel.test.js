@@ -3,6 +3,7 @@
 // ============================================================
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
+import fs from 'node:fs';
 
 const panels = [];
 
@@ -243,4 +244,30 @@ test('POST /api/run: 409 Conflict em chamada dupla (duplo clique)', async () => 
   release();
   const r1 = await (await first).json();
   assert.equal(r1.ok, true);
+});
+
+test('POST /api/scan anexa avaliações reais por turma quando o adapter as lê', async () => {
+  const p = await startPanel({
+    scan: async () => fakeClasses,
+    detalhes: async code => ({
+      code,
+      avaliacoes: [
+        { descricao: 'Portfolio - Unit 1 - U1', situacao: 'Pendente', tipo: 'Portfólio', peso: 5 },
+        { descricao: 'Teste Escrito Final', situacao: 'Pendente', tipo: 'Teste Escrito', peso: 40 },
+      ],
+    }),
+    execute: async () => { throw new Error('não deve rodar'); },
+  });
+  const r = await (await fetch(p.url + 'api/scan', { method: 'POST', body: '{}' })).json();
+  assert.equal(r.classes[0].avaliacoes.length, 2);
+  assert.equal(r.classes[0].avaliacoes[1].peso, 40);
+});
+
+test('UI: turmas e pendências aparecem ANTES de qualquer caixa de notas', () => {
+  const html = fs.readFileSync(new URL('../ui/painel.html', import.meta.url), 'utf8');
+  assert.ok(html.indexOf('id="turmas"') < html.indexOf('id="guiado"'), 'turmas antes do guiado');
+  assert.match(html, /<section id="guiado" hidden>/);
+  const js = fs.readFileSync(new URL('../ui/painel.js', import.meta.url), 'utf8');
+  assert.match(js, /guiado[']\).hidden = true/, 'guiado só aparece após seleção');
+  assert.ok(!/onclick=/i.test(html), 'sem onclick inline (CSP)');
 });

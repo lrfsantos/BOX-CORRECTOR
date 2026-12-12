@@ -116,6 +116,24 @@ function detalhesView(t) {
       <th>Descrição</th><th>Peso</th><th>Situação</th><th>Ações</th></tr></thead><tbody>${linhas}</tbody>
     </table></div></div>`;
 
+  // Livro Fly / CJ1 (A1-1-0006 Georgia): Portfólio 21 (U1-U6, teto 5),
+  // Digital Content Sincronizado (intocado) e Teste Escrito Final de 40.
+  if (t.fly) {
+    const port = [1, 2, 3, 4, 5, 6].map(u =>
+      avaliacaoRow(`Portfolio - Unit ${u} - U${u}`, '5,0', 'Pendente',
+        lancar(`Portfolio - Unit ${u} - U${u}`, '5'))).join('');
+    const digitais = [1, 2].map(u =>
+      avaliacaoRow(`Digital content - Unit ${u} - U${u}`, '5,0', 'Sincronizado')).join('');
+    return `${navbar()}<div style="padding:1.5rem;">
+      <h1 class="page-title">${t.code} &mdash; ${t.name}</h1>
+      <div id="accordion-avaliacao">
+        ${painel(21, 'Portfólio', port + digitais)}
+        ${painel(1, 'Teste Escrito',
+      avaliacaoRow('Teste Escrito Final', '40,0', 'Pendente',
+        lancar('Teste Escrito Final', '40')))}
+      </div></div>`;
+  }
+
   // Livros novos (TEEN_UP5 etc.): atividades contínuas com tetos próprios.
   const continuaLinhas = t.novas
     ? avaliacaoRow('Written Production - U1', '1,0', 'Pendente', lancar('Written Production - U1', '10')) +

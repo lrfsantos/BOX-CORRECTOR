@@ -23,23 +23,23 @@
       <p id="progresso-texto">Varredura automática em andamento…</p>
     </section>
 
-    <section id="guiado" hidden>
-      <h2>O que você deseja lançar?</h2>
-      <label><input type="radio" name="plano" value="licoes" checked> Só Lições</label>
-      <label><input type="radio" name="plano" value="oral"> Lições + Prova Oral</label>
-      <label><input type="radio" name="plano" value="escrito"> Lições + Prova Escrita</label>
-      <label><input type="radio" name="plano" value="ambas"> Lições + Ambas as Provas</label>
-    </section>
-
     <section id="acoes">
       <button id="btn-scan" type="button">Escanear turmas</button>
       <span id="status" role="status"></span>
     </section>
 
     <section id="turmas" hidden>
-      <h2>Turmas escaneadas</h2>
+      <h2>1. Turmas escaneadas e pendências reais</h2>
       <ul id="lista-turmas"></ul>
       <button id="btn-run" type="button" disabled>Iniciar lançamento</button>
+    </section>
+
+    <section id="guiado" hidden>
+      <h2>3. Ações disponíveis para as turmas selecionadas</h2>
+      <label><input type="radio" name="plano" value="licoes" checked> Só Lições</label>
+      <label><input type="radio" name="plano" value="oral"> Lições + Prova Oral</label>
+      <label><input type="radio" name="plano" value="escrito"> Lições + Prova Escrita</label>
+      <label><input type="radio" name="plano" value="ambas"> Lições + Ambas as Provas</label>
     </section>
 
     <section id="grade-oficial" hidden>
@@ -67,9 +67,9 @@
     <article class="cartao-turma">
       <h3 class="titulo-turma"></h3>
 
-      <label><input type="checkbox" name="continuous" checked> Avaliação Contínua (Mid/Final): preencher 5,00 nos Pendentes</label>
+      <div class="acao-continua"><label><input type="checkbox" name="continuous" checked> Avaliação Contínua (Mid/Final): preencher 5,00 nos Pendentes</label></div>
 
-      <fieldset>
+      <fieldset class="acao-licoes">
         <legend>Lições de Consolidação (Unidades 1–8)</legend>
         <label><input type="checkbox" name="lessons" checked> Gerar notas nos Pendentes</label>
         <label>Faixa mínima <input type="text" name="lessonMin" value="7,00" size="6"></label>

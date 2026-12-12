@@ -334,14 +334,20 @@ test('2B-5: fluxo guiado — grade oficial bloqueia execução até tudo verde',
         students: ['Felipe Augusto de Rezende Misseno', 'Luis Felipe Santos Massaro', 'Gabriel Henrique Machado'],
       }],
       execute: async () => { throw new Error('não deve executar neste teste'); },
+      detalhes: async code => ({ code, avaliacoes: [
+        { descricao: 'Oral Test - FINAL', situacao: 'Pendente', tipo: 'Teste Oral' },
+      ] }),
     },
   });
   const pg = await browser.newPage();
   try {
     await pg.goto(painel.url, { waitUntil: 'domcontentloaded' });
     await pg.waitForSelector('#lista-turmas input[type=checkbox]', { timeout: 12000 });
-    await pg.check('input[name="plano"][value="ambas"]');
+    // Etapa 2 vem ANTES da 3: só depois de marcar a turma aparece a prova.
+    assert.equal(await pg.locator('#guiado').isVisible(), false);
     await pg.click('#lista-turmas input[type="checkbox"]');
+    await pg.waitForSelector('#guiado:not([hidden])', { timeout: 8000 });
+    await pg.check('input[name="plano"][value="ambas"]');
     assert.equal(await pg.locator('#grade-oficial').isVisible(), true);
     assert.equal(await pg.locator('#btn-run').isDisabled(), true, 'sem notas, executar bloqueado');
     await pg.fill('#grade-colar', 'Misseno 8,5\nMassaro 9,0\nGabriel 7,5');

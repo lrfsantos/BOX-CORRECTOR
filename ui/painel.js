@@ -33,6 +33,7 @@
   const plano = () => document.querySelector('input[name="plano"]:checked')?.value || 'licoes';
   const comProva = () => plano() !== 'licoes';
   let gradeNomes = [];
+  const classesCache = new Map(); // código -> turma com avaliações reais do scan
 
   function setStatusLinha(tr, texto) {
     const badge = tr.querySelector('.badge');
@@ -189,6 +190,52 @@
       card.querySelector('.titulo-turma').append(badge);
     }
 
+    // Etapa 1/3: pendências REAIS lidas no scan, antes de qualquer formulário.
+    const avs = cls.avaliacoes || [];
+    if (avs.length) {
+      const det = document.createElement('ul');
+      det.className = 'avaliacao-lista';
+      for (const a of avs) {
+        const item = document.createElement('li');
+        const txt = document.createElement('span');
+        txt.textContent = a.descricao + (a.tipo ? ' — ' + a.tipo : '');
+        if (a.peso && /escrito|written/i.test(a.descricao)) {
+          const wrap = [...card.querySelectorAll('.somativa')]
+            .find(w => /escrito/i.test(w.dataset.eval));
+          if (wrap) wrap.dataset.max = String(a.peso); // Fly/CJ1: teto real 40
+        }
+        const badge = document.createElement('span');
+        badge.className = 'badge situacao-avaliacao';
+        badge.textContent = a.situacao || '—';
+        item.append(txt, badge);
+        det.append(item);
+      }
+      card.querySelector('.titulo-turma').after(det);
+      const pend = avs.filter(a => /pendente/i.test(a.situacao) && !a.weblesson);
+      if (!pend.length) {
+        const aviso = document.createElement('p');
+        aviso.className = 'aviso';
+        aviso.textContent = 'Nenhuma avaliação pendente nesta turma.';
+        det.after(aviso);
+      }
+      const texto = pend.map(a => (a.tipo + ' ' + a.descricao).toLowerCase()).join(' | ');
+      card.querySelector('.acao-continua').hidden = !/continu|production|project/.test(texto);
+      card.querySelector('.acao-licoes').hidden = !/consolid|liç|lic|portfólio|portfolio/.test(texto);
+      card.querySelector('.somativas').hidden = !/oral|escrit|written/.test(texto);
+      card.querySelectorAll('.somativa').forEach(wrap => {
+        const alvo = wrap.dataset.eval.toLowerCase();
+        const oral = alvo.includes('oral');
+        const escrito = alvo.includes('escrito') || alvo.includes('written');
+        const fase = alvo.includes('mid') ? 'mid' : alvo.includes('final') ? 'final' : '';
+        wrap.hidden = !pend.some(a => {
+          const d = (a.descricao || '').toLowerCase();
+          return ((oral && d.includes('oral')) ||
+            (escrito && (d.includes('escrito') || d.includes('written')))) &&
+            (!fase || d.includes(fase));
+        });
+      });
+    }
+
     const previewLista = (wrap) => {
       const ta = wrap.querySelector('textarea[name="lista"]');
       const prev = wrap.querySelector('.preview-lista');
@@ -196,7 +243,7 @@
       ta.dataset.valid = 'false'; // só envia com validação verde
       ta.addEventListener('input', async () => {
         const id = ++reqId; // resposta antiga não sobrescreve digitação nova
-        const max = wrap.dataset.eval === 'Teste Oral Mid' ? '10' : '20';
+        const max = wrap.dataset.max || (wrap.dataset.eval === 'Teste Oral Mid' ? '10' : '20');
         const students = JSON.parse(card.dataset.students);
         const r = await api('api/preview-list', { text: ta.value, max, students });
         if (id !== reqId) return;
@@ -276,6 +323,8 @@
     }
     const ul = $('#lista-turmas');
     ul.innerHTML = '';
+    classesCache.clear();
+    for (const cls of r.classes) classesCache.set(cls.code, cls);
     const container = $('#cartoes-turmas');
     container.innerHTML = '';
     for (const cls of r.classes) {
@@ -287,7 +336,14 @@
       cb.addEventListener('change', () => {
         // Cartão visível só com a turma marcada (evita preencher o errado).
         card.hidden = !cb.checked;
-        $('#config-turmas').hidden = !ul.querySelector('input:checked');
+        const selecionadas = [...ul.querySelectorAll('input:checked')].map(c => c.dataset.code);
+        $('#config-turmas').hidden = !selecionadas.length;
+        // Etapa 3: só aparece quando há prova PENDENTE de verdade na seleção.
+        const comProva = selecionadas.some(code => (classesCache.get(code)?.avaliacoes || [])
+          .some(a => /pendente/i.test(a.situacao) && /oral|escrit|written|teste/i.test(a.descricao)));
+        $('#guiado').hidden = !selecionadas.length || !comProva;
+        $('#step-2').className = selecionadas.length ? 'concluido' : 'ativo';
+        $('#step-3').className = comProva && selecionadas.length ? 'ativo' : '';
         atualizarRun();
       });
       const span = document.createElement('span');
@@ -306,14 +362,31 @@
         badge.textContent = cls.situacao;
         li.append(badge);
       }
+      // Etapa 1: cada turma já mostra suas avaliações reais e situações.
+      if (cls.avaliacoes?.length) {
+        const resumo = document.createElement('ul');
+        resumo.className = 'avaliacao-resumo';
+        for (const a of cls.avaliacoes) {
+          const item = document.createElement('li');
+          const nome = document.createElement('span');
+          nome.textContent = a.descricao;
+          const badge = document.createElement('span');
+          badge.className = 'badge situacao-avaliacao';
+          badge.textContent = a.situacao || '—';
+          item.append(nome, badge);
+          resumo.append(item);
+        }
+        li.append(resumo);
+      }
       ul.append(li);
       container.append(card);
     }
     $('#turmas').hidden = false;
     $('#config-turmas').hidden = false;
     montarGrade(r.classes);
-    // A pergunta e os cartões só aparecem DEPOIS do scan (auditoria 11/12).
-    $('#guiado').hidden = false;
+    // Etapa 3 (guiado) só aparece DEPOIS que o professor marcar uma turma
+    // com prova pendente — ver listener do checkbox acima.
+    $('#guiado').hidden = true;
     $('#step-1').className = 'concluido';
     $('#step-2').className = 'ativo';
     $('#progresso-texto').textContent = 'Varredura concluída: ' + r.classes.length + ' turma(s).';

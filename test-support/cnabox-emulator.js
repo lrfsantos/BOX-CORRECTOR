@@ -27,6 +27,7 @@ export const EMULADOR_ALUNOS = [
 
 export const EMULADOR_TURMAS = [
   { code: 'LAS-EMULADOR-15', name: 'Las Vegas 15', id: 700001, estagioId: 66, status: 'Em andamento', alunos: 15, sala: 'Sala 6', novas: false },
+  { code: 'A1-1-0006', name: 'Georgia (Fly/CJ1)', id: 704752, estagioId: 6, status: 'Em andamento', alunos: 15, sala: 'Sala 6', fly: true },
   { code: 'TEEN-EMULADOR-01', name: 'Teens Up', id: 700002, estagioId: 67, status: 'Em andamento', alunos: 15, sala: 'Sala 02V', novas: true },
   { code: 'A1-2-0240', name: 'Bloqueada', id: 999991, estagioId: 1, status: 'Ativo', alunos: 4, sala: 'Sala 6' },
   { code: 'CONECTA-EMULADOR-01', name: 'Online/Feedback', id: 700003, estagioId: 4, status: 'Ativo', alunos: 10, sala: 'CONECTA 01' },
